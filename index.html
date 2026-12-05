@@ -3,15 +3,32 @@
 <title>PackSafe 3D — Export packing workbench</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="batch.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head>
 <body><header class="site-header"><a class="brand" href="./"><span class="mark" aria-hidden="true">◇</span>PackSafe <b>3D</b></a>
-<nav aria-label="Workbench"><a href="#studio">3D Studio</a><a href="#analysis">Batch AI analysis</a><a href="#orders">Orders</a></nav></header>
+<nav aria-label="Workbench"><a href="#studio-photo">Single product</a><a href="#orders">Orders</a><a href="#studio-batch">Packing templates</a><a href="#analysis">AI Business Insights</a></nav><details class="header-notifications" id="header-notifications">
+  <summary aria-label="Order notifications" title="Order notifications">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 20a2 2 0 0 0 4 0M3 16h18c-2-2-3-3-3-8a6 6 0 0 0-12 0c0 5-1 6-3 8Z"/></svg>
+    <span id="orders-notify-dot" hidden></span>
+  </summary>
+  <div class="header-notification-popover">
+    <h2>Order notifications</h2>
+    <p id="orders-notification-empty">No connected batch yet.</p>
+    <div id="orders-notifications" hidden>
+      <strong id="orders-notification-title"></strong>
+      <p id="orders-notification-meta"></p>
+      <p id="orders-notification-quantity"></p>
+      <p id="orders-notification-status"></p>
+      <a href="#orders">View orders</a>
+    </div>
+    <button id="orders-sync-sample" type="button">Try one-order CSV sample</button>
+  </div>
+</details></header>
 <main>
 <section class="batch-panel studio-panel" id="studio" aria-labelledby="batch-studio-title">
   <div class="batch-heading studio-heading" id="dashboard">
-    <div><h1 id="batch-studio-title">3D Packing Studio</h1><p>Analyze a product photo or open a reusable packing template.</p></div>
+    <div><h1 id="batch-studio-title">3D Packing Studio</h1></div>
   </div>
   <div class="studio-modes" aria-label="Packing source" role="group">
-    <button type="button" data-studio-mode="photo" aria-pressed="true" aria-controls="studio-photo">Product photo</button>
-    <button type="button" data-studio-mode="batch" aria-pressed="false" aria-controls="studio-batch">Batch templates</button>
+    <button type="button" data-studio-mode="photo" aria-pressed="true" aria-controls="studio-photo">Single product</button>
+    <button type="button" data-studio-mode="batch" aria-pressed="false" aria-controls="studio-batch">Packing templates</button>
   </div>
   <div id="studio-photo" aria-label="Pack from a product photo">
 <div class="studio-layout"><section class="stage" aria-label="Interactive carton preview">
@@ -19,13 +36,13 @@
 <div class="stage-foot"><p id="preview-status" role="status"></p><div class="tools">
 <button type="button" data-mode="outer" aria-pressed="false">Outer box</button><button type="button" data-mode="cutaway" aria-pressed="true">Cutaway</button><button id="asset-mode" type="button" data-mode="asset" aria-pressed="false" hidden>Hi3D model</button></div></div></section>
 <aside class="panel studio-product-analysis" id="product-analysis" aria-labelledby="product-analysis-title">
-<h2 id="product-analysis-title">Product analysis</h2>
+<h2 id="product-analysis-title">Product setup</h2>
 <p id="studio-photo-name" class="studio-product-name" hidden></p>
 <p id="order-status" role="status"></p>
-<div class="batch-actions studio-photo-action"><a class="batch-link" id="studio-photo-start" href="#photo-title">Add a photo or model</a></div>
-<details class="product-editor" id="product-editor"><summary>Review product details</summary>
+<div class="batch-actions studio-photo-action"><a class="batch-primary" id="studio-photo-start" href="#photo-title">Upload photo</a></div>
+<details class="product-editor" id="product-editor"><summary>Enter details manually</summary>
 <form id="product-form" class="product-form">
-  <p>Use the widest points, including handles and lids. Add weight for a shipping estimate.</p>
+  <p>Measure at the widest points. Add weight for a shipping estimate.</p>
   <div id="products"></div>
   <div class="product-actions"><button type="button" id="add-product">Add product</button><button class="primary">Generate packing plan</button></div>
 </form>
@@ -36,13 +53,13 @@
 <h3 id="packing-title">Cushioning and void fill</h3>
 <p id="cradle-summary" hidden></p>
 <button type="button" id="fill-view" aria-pressed="false">Show all cushioning</button>
-<button type="button" id="test-packed-item" hidden>Simulate with 2D product art</button>
+<button type="button" id="test-packed-item" hidden>Run drop test</button>
 <details><summary>Cushioning notes and cut list</summary><p id="packing-summary"></p><ul id="cut-list"></ul></details>
 </section>
 <div class="quote" id="product-quote" hidden><h3>Estimated parcel cost</h3><div class="prices" id="product-prices"><s id="before"></s><span aria-hidden="true">→</span><strong id="after"></strong></div><p id="saving"></p><small id="basis"></small></div>
 </aside></div>
 <section id="photo-setup" class="photo-workflow" aria-labelledby="photo-title">
-  <h2 id="photo-title">Photo and model setup</h2>
+  <h2 id="photo-title">Photo and 3D model</h2>
   <div class="photo-grid">
     <div>
       <label for="product-photo" id="photo-picker" class="photo-picker">
@@ -51,24 +68,27 @@
         <img id="product-thumbnail" alt="" hidden>
         <span class="photo-picker-copy">
           <strong id="photo-file-name">Choose a product photo</strong>
-          <span id="photo-file-hint">Or drop it here · JPG, PNG or WebP · Up to 20 MB</span>
+          <span id="photo-file-hint">JPG, PNG or WebP · Up to 20 MB</span>
         </span>
         <span id="replace-photo" class="replace-photo" aria-hidden="true" hidden>Change</span>
       </label>
       <p id="photo-file-error" role="status"></p>
-      <p>Use a clear photo of one product. AI review runs on this computer.</p>
-      <div class="photo-actions"><button id="review-photo" type="button" disabled>Review photo with AI</button></div>
+      <p>Use one clear product photo. AI analysis runs locally.</p>
+      <div class="photo-actions"><button id="review-photo" type="button" disabled>Analyze photo</button></div>
       <p id="review-status" role="status"></p>
       <div id="review-result" class="review-result" hidden></div>
-      <div class="photo-actions">
-        <a id="connect-hi3d" href="/api/hi3d/oauth/login">Connect Hi3D account ↗</a>
-        <button id="send-hi3d" type="button" hidden>Generate in Hi3D</button>
-      </div>
-      <label id="hi3d-consent" hidden><input id="allow-hi3d" type="checkbox"> <span id="consent-copy">Send this photo to Hi3D.</span></label>
-      <button id="confirm-hi3d" type="button" hidden></button>
-      <button id="resume-hi3d" type="button" hidden>Resume Hi3D task</button>
-      <button id="restore-hi3d" type="button" hidden>Restore last Hi3D model</button>
-      <p id="hi3d-status" role="status">Connect Hi3D for automatic generation and import.</p>
+      <details class="model-options">
+        <summary>Hi3D generation</summary>
+        <div class="photo-actions">
+          <a id="connect-hi3d" href="/api/hi3d/oauth/login">Connect Hi3D account ↗</a>
+          <button id="send-hi3d" type="button" hidden>Generate in Hi3D</button>
+        </div>
+        <label id="hi3d-consent" hidden><input id="allow-hi3d" type="checkbox"> <span id="consent-copy">Send this photo to Hi3D.</span></label>
+        <button id="confirm-hi3d" type="button" hidden></button>
+        <button id="resume-hi3d" type="button" hidden>Resume Hi3D task</button>
+        <button id="restore-hi3d" type="button" hidden>Restore last Hi3D model</button>
+      </details>
+      <p id="hi3d-status" role="status"></p>
       <div id="hi3d-progress" hidden>
         <ol aria-label="Hi3D generation stages">
           <li data-stage="sending">Sending</li>
@@ -82,13 +102,15 @@
       <p id="hi3d-task-reference" hidden></p>
       <p id="model-status" role="status"></p>
       <p id="cutaway-save-status" role="status"></p>
-      <details class="manual-import"><summary>Use an existing Hi3D model</summary>
+      <details class="manual-import"><summary>Import a 3D model</summary>
         <a href="https://www.hi3d.ai/workspace" target="_blank" rel="noopener">Open Hi3D workspace ↗</a>
         <label class="upload">Import GLB<input id="photo-model" type="file" accept=".glb,model/gltf-binary"></label>
       </details>
     </div>
     <div>
-      <form id="photo-form">
+      <h3>Model measurements</h3>
+      <p id="dimension-preview" class="dimension-preview" role="status">Generate or import a 3D model to preview its dimensions.</p>
+      <form id="photo-form" hidden>
         <label>Product name <input id="photo-name" placeholder="e.g. Ceramic mug" required maxlength="100"></label>
         <label>Fragility <select id="photo-protection" required></select></label>
         <label>Model scale <select id="scale-source">
@@ -97,13 +119,12 @@
         </select></label>
         <label id="known-height">Product height (cm) <input id="product-height" type="number" min=".1" max="150" step=".1" required></label>
         <label>Product weight (g, optional) <input id="photo-weight" type="number" min="1" max="20000" step="1"></label>
-        <p id="scale-help">Use a height from the label, product listing, or one measurement. SafePack derives width and depth from the upright model.</p>
-        <p id="dimension-preview" class="dimension-preview" role="status">Generate or import a 3D model to preview its dimensions.</p>
+        <p id="scale-help">Enter a known height to estimate width and depth.</p>
         <div class="cradle-choice">
           <label><input type="checkbox" id="photo-cradle"> Use suspension cradle for this product</label>
           <p>Confirm two sturdy bands around the body, roughly one-quarter and three-quarters up. Keep handles, spouts, lids and delicate parts clear. The demo needs a weight of 100–2,000 g.</p>
         </div>
-        <button class="primary" id="analyze-photo-model" disabled>Analyze model for packaging</button>
+        <button class="primary" id="analyze-photo-model" disabled>Create packing plan</button>
       </form>
       <p id="photo-result" role="status"></p>
     </div>
@@ -141,104 +162,104 @@
 </details>
   </div>
   <div id="studio-batch" aria-label="Reusable packing templates" hidden>
-  <div class="batch-fields studio-fields">
-    <label>Template<select id="studio-template"></select></label>
+  <div class="template-heading">
+    <div><h2>Packing templates</h2><p>Inspect the product, carton and protection for each order group.</p></div>
+  </div>
+  <div class="template-picker-row">
+    <div class="template-picker" id="studio-picker">
+      <label for="studio-search">Search templates</label>
+      <input id="studio-search" type="search" placeholder="Product or template" autocomplete="off" aria-controls="studio-cards" aria-expanded="false">
+      <div id="studio-cards" class="template-cards" aria-label="Template suggestions" hidden></div>
+    </div>
+    <button id="studio-settings" type="button">Carton settings</button>
+    <button id="studio-add-product" class="batch-primary" type="button">Add new product</button>
+  </div>
+  <p class="batch-status" id="studio-settings-result" tabindex="-1" role="status"></p>
+  <dialog class="template-settings" id="studio-settings-dialog" aria-labelledby="studio-settings-title">
+    <div class="template-heading"><h2 id="studio-settings-title">Carton settings</h2><form method="dialog"><button>Close</button></form></div>
+    <p id="studio-settings-product" class="batch-status"></p>
+    <div class="batch-actions"><button id="studio-switch-template" type="button">Choose another template</button><a id="studio-manage-products" class="batch-link" href="#batch-catalogue-form">Manage product sizes</a></div>
+    <h3>View and arrangement</h3>
+    <div class="batch-fields studio-fields">
     <label>Carton view<select id="studio-view"><option value="after">Optimized carton</option><option value="before">Traditional carton</option><option id="studio-model-view" value="asset" disabled>Hi3D model</option></select></label>
     <label>Preview quantity<input id="studio-qty" type="number" min="1" max="12" step="1" required></label>
     <label>Arrangement<select id="studio-arrange"><option value="compact">Compact</option><option value="paired">Paired rows</option></select></label>
   </div>
-  <details><summary>Adjust carton size and material cost</summary><form class="batch-fields" id="studio-box-form">
-    <label>Inside width (cm)<input name="width" type="number" min="1" max="2000" step=".1" required></label>
-    <label>Inside depth (cm)<input name="depth" type="number" min="1" max="2000" step=".1" required></label>
-    <label>Inside height (cm)<input name="height" type="number" min="1" max="2000" step=".1" required></label>
+
+    <h3>Carton dimensions</h3><p class="batch-status">Use the measurements for this product and quantity. The minimum includes the selected packing protection.</p>
+    <p id="studio-fit-minimum" class="batch-status"></p>
+    <form class="batch-fields" id="studio-box-form">
+    <label>Inside width (cm)<input name="width" type="number" min=".1" max="2000" step="any" required></label>
+    <label>Inside depth (cm)<input name="depth" type="number" min=".1" max="2000" step="any" required></label>
+    <label>Inside height (cm)<input name="height" type="number" min=".1" max="2000" step="any" required></label>
+    <button id="studio-use-fit" type="button">Use smallest fit</button>
+    <h3>Weight and cost</h3>
     <label>Materials per carton (RM)<input name="materials" type="number" min="0" max="100000" step=".01" required></label>
     <label>Carton and inserts (kg)<input name="tare" type="number" min=".001" max="100" step=".001" required></label>
     <label id="studio-include-cradle" hidden><input name="includesCradle" type="checkbox"> Costs and weight include all cradles</label>
     <button class="batch-primary" type="submit">Apply carton to this template</button><button id="studio-reset" type="button">Reset carton</button>
-  </form><p class="batch-status" id="studio-box-status" role="status"></p></details>
-  <div class="studio-layout">
-    <div id="studio-canvas" class="studio-canvas"></div>
+  </form><p class="batch-status" id="studio-box-status" role="status"></p>
+  </dialog>
+  <div class="studio-layout template-layout">
+    <section class="template-viewport" id="studio-viewport" aria-label="Packing model viewer">
+      <div class="template-viewbar">
+        <div class="batch-actions" role="group" aria-label="3D view">
+          <button type="button" class="template-mode" data-template-view="product" aria-label="Product view" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4m-4 0v4l-2 3v9a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-9l-2-3V3M8 13h8"/></svg></button>
+          <button type="button" class="template-mode" data-template-view="packing" aria-label="Packing view" aria-pressed="true"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5ZM3 8l9 5 9-5m-9 5v8"/></svg></button>
+          <button type="button" class="template-mode" data-template-view="exploded" aria-label="Exploded view" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4"/></svg></button>
+          <button type="button" class="template-mode" data-template-view="xray" aria-label="X-ray view" aria-pressed="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4m5-7 8 6m-8 0 8-6"/></svg></button>
+        </div>
+        <div class="batch-actions"><button id="studio-measure" type="button" aria-controls="studio-model-size" aria-pressed="true">Dimensions</button><button id="studio-rotate" type="button" aria-pressed="false">Auto-rotate</button><button id="studio-fullscreen" type="button">Fullscreen</button></div>
+      </div>
+      <div id="studio-baseline-controls" class="template-viewbar" hidden>
+        <span>Original packing / 6 vases</span>
+        <div class="batch-actions" role="group" aria-label="Original six-vase carton">
+          <button type="button" data-baseline-view="open" aria-pressed="false">Open carton</button>
+          <button type="button" data-baseline-view="cutaway" aria-pressed="false">Cutaway</button>
+          <button type="button" data-baseline-view="closed" aria-pressed="false">Sealed carton</button>
+          <button type="button" id="studio-baseline-back" hidden>Back to packing plan</button>
+        </div>
+      </div>
+      <div class="template-scene"><div id="studio-canvas" class="studio-canvas"></div></div>
+      <div class="template-viewbar">
+        <span id="studio-view-hint">Drag to rotate &middot; Scroll to zoom</span>
+        <div class="batch-actions">
+          <button type="button" data-template-zoom=".8" aria-label="Zoom in" title="Zoom in">+</button><button type="button" data-template-zoom="1.25" aria-label="Zoom out" title="Zoom out">&minus;</button><button type="button" data-template-camera="reset">Reset camera</button>
+        </div>
+      </div>
+      <div class="batch-actions studio-actions"><button id="studio-flaps" type="button" aria-pressed="true">Open flaps</button><button id="studio-layers" type="button" aria-pressed="false">Explode protection layers</button><button id="studio-protection-toggle" type="button" aria-pressed="true">Show protection</button><label id="studio-explode-control" hidden>Layer spacing <input id="studio-explode-spacing" type="range" min="0" max="100" value="100"></label></div>
+      <div class="template-model-footer">
+        <p id="studio-model-size"></p>
+        <button id="studio-image" type="button">Export packing image</button>
+      </div>
+      <p id="studio-asset-status" class="batch-status" role="status"></p>
+    </section>
     <aside class="studio-product-analysis" aria-labelledby="batch-product-analysis-title">
       <h2 id="batch-product-analysis-title">Product analysis</h2>
       <div id="studio-batch-summary"></div>
+      <div id="studio-financial-summary"></div>
       <div class="batch-actions">
-        <button type="button" class="batch-primary" id="studio-model-setup">Set up photo or Hi3D model</button>
-        <button type="button" id="studio-drop">Simulate item drop</button>
+        <button type="button" id="studio-model-setup">Edit photo or model</button>
       </div>
       <p class="batch-status" id="studio-product-status" role="status"></p>
-      <details id="studio-cutting" hidden><summary>Template materials</summary><ul id="studio-cut-list"></ul></details>
-      <div class="batch-actions"><a class="batch-link" id="studio-link" href="#studio">Link to template</a><a class="batch-link" href="#analysis">See batch AI analysis</a></div>
     </aside>
   </div>
-  <div class="batch-actions studio-actions"><button id="studio-flaps" type="button" aria-pressed="true">Open flaps</button><button id="studio-layers" type="button" aria-pressed="false">Explode protection layers</button><button id="studio-image" type="button">Download packing image</button></div>
-  <div id="studio-items" class="batch-actions" aria-label="Show or remove packed items"></div>
-  <p id="studio-asset-status" class="batch-status" role="status"></p>
-  <details><summary>Reference packing image</summary><img id="studio-reference" class="studio-reference" alt="Reference image of the assembled optimized packing template" hidden><p id="studio-reference-status" class="batch-status"></p></details>
-  <div id="studio-drop-host"></div>
-  <dialog id="studio-model-dialog" aria-labelledby="studio-model-title">
-    <div class="batch-heading">
-      <div><h2 id="studio-model-title">Batch product setup</h2><p id="studio-model-target"></p></div>
-      <form method="dialog"><button>Close</button></form>
-    </div>
-    <div id="studio-model-host"></div>
-  </dialog>
+  <div class="template-tabs" role="group" aria-label="Template details">
+    <button type="button" data-template-panel="cost" aria-controls="template-cost" aria-expanded="false">Cost comparison</button>
+    <button type="button" data-template-panel="protection" aria-controls="template-protection" aria-expanded="false">Protection simulation</button>
   </div>
-</section>
-<section class="batch-panel analysis-panel" id="analysis" aria-labelledby="batch-analysis-title">
-  <div class="batch-heading">
-    <div><h2 id="batch-analysis-title">Batch AI analysis</h2><p>Review the carton, export market and impact on your batch in one place.</p></div>
-    <button class="batch-primary" id="batch-review" type="button">Run AI analysis</button>
-  </div>
-  <p class="batch-status" id="analysis-scenario" hidden>Showing the project scope examples.</p>
-  <dl id="analysis-comparison" class="analysis-comparison"></dl>
-  <div class="analysis-recommendation">
-    <p class="batch-status" id="batch-review-status" role="status"></p>
-    <ol id="batch-review-list" hidden></ol>
-  </div>
-  <p class="analysis-note">Rates and packing times are estimates. Verify carton fit, protection and import requirements before shipping.</p>
-  <p class="analysis-note" id="analysis-cradle-note" hidden>Some estimates exclude cradle weight and cost. Enter both for the affected templates under Adjust carton size and material cost before comparing freight or profit.</p>
-  <details class="analysis-settings"><summary>Edit assumptions and examples</summary>
-  <div class="batch-actions"><button type="button" id="analysis-example">Load scope examples</button><button type="button" id="analysis-export">Download detailed workbook</button></div>
-  <div class="batch-fields"><label>Packing destination<select id="studio-destination"></select></label></div>
-  <form class="batch-fields" id="market-inputs">
-    <label>Origin<select name="origin"></select></label>
-    <label>Product<select name="product"></select></label>
-    <label>Units<input type="number" name="qty" min="1" max="12" step="1" required></label>
-    <label>Order revenue (RM)<input type="number" name="revenue" min="0" step=".01" required></label>
-    <label>Declared value (RM)<input type="number" name="declared" min="0" step=".01" required></label>
-    <label>Packing cost (RM)<input type="number" name="packaging" min="0" step=".01" placeholder="Use template"></label>
-    <label>HS code<input name="hs" inputmode="numeric" pattern="[0-9.]{6,14}" maxlength="14" placeholder="Enter HS code"></label>
-    <label>Trade terms<select name="terms"><option>DAP</option><option>DDP</option></select></label>
-    <label>Freight estimate<select name="mode"><option value="weight">Billable weight</option><option value="quote">Flat quote</option></select></label>
-    <button class="batch-primary" type="submit">Update market assumptions</button>
-  </form>
-  <details><summary>Edit illustrative freight, duties and taxes</summary>
-    <form id="market-profiles"><div id="market-profile-fields" class="batch-table"></div><button class="batch-primary" type="submit">Save rate assumptions</button></form>
-  </details>
-  <div class="batch-notice"><p>Freight, duty and tax inputs are illustrative. Verify the tax base, HS classification, origin eligibility, restrictions and documents for each shipment. Zero is an editable starting value.</p>
-    <div class="batch-actions"><label>Mark checks for <select id="market-check-destination"></select></label><label><input type="checkbox" id="market-origin-check"> ATIGA origin checked</label><label><input type="checkbox" id="market-document-check"> Restrictions and documents checked</label><a href="https://atr.asean.org/" target="_blank" rel="noopener">ASEAN Trade Repository ↗</a></div>
-  </div>
-  <form id="report-inputs" class="batch-fields">
-    <label>Orders per month<input name="monthly" type="number" min="0" max="1000000" step="1" required></label>
-    <label>Subscription (RM / month)<input name="subscription" type="number" min="0" max="100000" step=".01" required></label>
-    <label>Traditional minutes per order<input name="beforeMinutes" type="number" min=".1" max="300" step=".1" required></label>
-    <label>Template minutes per order<input name="afterMinutes" type="number" min=".1" max="300" step=".1" required></label>
-    <label>Traditional setup (min / month)<input name="setupBefore" type="number" min="0" max="43200" step="1" required></label>
-    <label>Template setup (min / month)<input name="setupAfter" type="number" min="0" max="43200" step="1" required></label>
-    <label>Packing hours per month<input name="hours" type="number" min="0" max="100000" step=".1" required></label>
-    <label>Packing days per month<input name="days" type="number" min="1" max="31" step="1" required></label>
-    <button class="batch-primary" type="submit">Update projection</button>
-  </form>
-  </details>
-</section>
-<section class="batch-panel" id="orders" aria-labelledby="batch-order-title">
-  <div class="batch-heading"><div><h2 id="batch-order-title">Order management</h2><p>Group orders by product, quantity and packing requirements.</p></div><div class="batch-actions"><button id="batch-restore" type="button">Load demo orders</button><button id="batch-example" type="button">Download Excel example</button><button id="batch-export" type="button">Export optimized workbook</button></div></div>
-<div class="batch-tiles" id="batch-tiles" aria-label="Batch overview"></div>
-  <label class="batch-upload"><input id="batch-file" type="file" accept=".xlsx,.csv"><strong>Upload orders</strong><span>Excel or CSV · 5,000 orders maximum</span></label>
-  <p class="batch-status" id="batch-import-status" role="status"></p>
-  <details id="batch-issues" hidden><summary>Review rows that need attention</summary><ul id="batch-issue-list"></ul></details>
-  <div class="batch-table" id="batch-groups"></div>
-  <details><summary>Product catalogue</summary>
+  <section id="template-cost" class="template-detail" hidden>
+    <h3>Estimated carton costs</h3>
+    <div class="batch-actions"><button type="button" data-template-carton="before">View original carton</button><button type="button" data-template-carton="after">View optimized carton</button></div>
+    <div id="studio-cost-comparison" class="batch-table"></div>
+  </section>
+  <section id="template-protection" class="template-detail" hidden>
+    <h3>Protection simulation</h3><p>Compare loose and fitted packing in a simulated drop. A crack on the loose-packed item illustrates possible damage. Physical testing is needed to assess breakage.</p>
+    <button type="button" id="studio-drop">Set up item drop</button>
+    <div id="studio-drop-host"></div>
+  </section>
+  <dialog id="studio-catalogue-dialog" class="template-settings" aria-labelledby="studio-catalogue-title">
+    <div class="template-heading"><h2 id="studio-catalogue-title">Manage product sizes</h2><form method="dialog"><button>Close</button></form></div>
     <form class="batch-fields" id="batch-catalogue-form">
       <label>Edit product<select id="catalogue-product"></select></label>
       <label>Product name<input name="name" required maxlength="70"></label>
@@ -251,6 +272,150 @@
       <label>Packing notes<input name="packing" maxlength="100" placeholder="Keep upright"></label>
       <button class="batch-primary" type="submit">Save product</button>
     </form><p class="batch-status" id="catalogue-status" role="status"></p>
+  </dialog>
+  <dialog id="studio-add-product-dialog" class="template-settings" aria-labelledby="studio-add-product-title">
+    <div class="template-heading"><h2 id="studio-add-product-title">Add new product</h2><form method="dialog"><button>Close</button></form></div>
+    <div id="studio-add-product-fields"></div>
+    <p id="studio-add-product-status" class="batch-status" role="status"></p>
+  </dialog>
+  <dialog id="studio-model-dialog" aria-labelledby="studio-model-title">
+    <div class="batch-heading">
+      <div><h2 id="studio-model-title">Edit photo or model</h2><p id="studio-model-target"></p></div>
+      <form method="dialog"><button>Close</button></form>
+    </div>
+    <div class="batch-actions studio-model-shortcuts"><button id="studio-preview-model" type="button" hidden>View current 3D model</button><button id="studio-import-model" type="button">Import a GLB file</button></div>
+    <div id="studio-model-host"></div>
+  </dialog>
+  </div>
+</section>
+<section class="batch-panel" id="orders" aria-labelledby="batch-order-title">
+  <div class="orders-heading">
+    <div><h2 id="batch-order-title">Let's get packing.</h2><p>Your orders, intelligently organised and ready for fulfilment.</p></div>
+  </div>
+  <div class="orders-source">
+    <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M10 9v12M4 15h16"/></svg>
+    <div><strong id="orders-source-name">Connect your order file</strong><p id="orders-source-summary">Choose the Excel or CSV your orders already sync to.</p><small id="orders-source-state" hidden></small></div>
+    <button id="orders-open-prepared" type="button">Open prepared CSV</button>
+    <button id="orders-connect" type="button">Connect Excel or CSV</button>
+    <input id="batch-file" type="file" accept=".xlsx,.csv" hidden>
+  </div>
+  <p class="batch-status" id="batch-import-status" role="status"></p>
+  <button id="orders-run-ai" class="batch-primary orders-run-ai" type="button" disabled>Analyse &amp; Optimise All Orders</button>
+  <section id="orders-ai-result" class="orders-ai" aria-label="AI analysis result" hidden>
+    <p id="orders-ai-status" role="status"></p><ul id="orders-ai-checks" hidden></ul>
+  </section>
+  <section class="orders-workspace" aria-labelledby="orders-carton-title">
+    <div class="orders-carton-header"><h3 id="orders-carton-title">Group carton sizes</h3><p id="orders-batch-summary"></p></div>
+    <div id="orders-cartons" class="orders-cartons"></div>
+    <div class="orders-materials"><h3>Prepare materials</h3><ul id="orders-materials"></ul></div>
+  </section>
+  <details><summary>Template table</summary><div class="batch-table" id="batch-groups"></div></details>
+</section>
+<section class="batch-panel analysis-panel" id="analysis" aria-labelledby="batch-analysis-title">
+  <div class="insights-header">
+    <div><h2 id="batch-analysis-title">AI Business Insights</h2><p class="insights-headline">Your business, optimised.</p><p>Smarter packing. Better margins. Global opportunities.</p></div>
+    <div class="batch-actions">
+      <button id="insights-settings-open" type="button">Analysis settings</button>
+      <details class="insights-actions"><summary>Actions</summary><div>
+        <button type="button" id="analysis-example">Load scope examples</button>
+        <button type="button" id="analysis-export">Download detailed workbook</button>
+      </div></details>
+    </div>
+  </div>
+  <div class="insights-source">
+    <div id="insights-source-file"></div>
+    <button class="batch-primary" id="batch-review" type="button">Generate Business Insights</button>
+  </div>
+  <p class="batch-status" id="analysis-scenario" hidden>Showing the project scope examples.</p>
+  <section id="insights-empty" class="insights-section" hidden><h3>Start with your batch</h3><p>Connect a valid order file or a product batch to generate insights.</p><a class="batch-primary" href="#orders">Go to Orders</a></section>
+  <div id="insights-content">
+    <div id="insights-metrics" class="insights-metrics"></div>
+    <section class="insights-section insights-summary" aria-labelledby="insights-summary-title">
+      <h3 id="insights-summary-title">Business summary</h3>
+      <p class="batch-status" id="batch-review-status" role="status"></p>
+      <ol id="batch-review-list" hidden></ol>
+    </section>
+    <section class="insights-section" aria-labelledby="insights-packing-title">
+      <h3 id="insights-packing-title">Pack Smarter. Ship Lighter.</h3>
+      <div id="insights-packing"></div>
+    </section>
+    <section class="insights-section" aria-labelledby="insights-market-title">
+      <div class="insights-section-heading"><h3 id="insights-market-title">Discover Your Next Market</h3></div>
+      <p id="insights-market-context" class="insights-note"></p>
+      <p id="insights-market-recommendation"></p>
+      <div id="insights-market-list"></div>
+    </section>
+    <section class="insights-section" aria-labelledby="insights-business-title">
+      <h3 id="insights-business-title">See What PackSafe Is Worth</h3>
+      <div id="insights-business"></div>
+    </section>
+    <p class="analysis-note">Rates and packing times are estimates. Verify carton fit, protection and import requirements before shipping.</p>
+    <p class="analysis-note" id="analysis-cradle-note" hidden>Some estimates exclude cradle weight and cost. Enter both for the affected templates in Carton settings before comparing freight or profit.</p>
+  </div>
+  <dialog class="insights-settings" id="insights-settings" aria-labelledby="insights-settings-title">
+    <div class="insights-section-heading"><h3 id="insights-settings-title">Analysis settings</h3><form method="dialog"><button>Close</button></form></div>
+    <details open><summary>Business profile and shipment</summary>
+  <div class="batch-fields"><label>Packing destination<select id="studio-destination"></select></label></div>
+  <form class="batch-fields" id="market-inputs">
+    <label>Origin<select name="origin"></select></label>
+    <label>Product<select name="product"></select></label>
+    <label>Units<input type="number" name="qty" min="1" max="12" step="1" required></label>
+    <label>Order revenue (RM)<input type="number" name="revenue" min="0" step=".01" required></label>
+    <label>Declared value (RM)<input type="number" name="declared" min="0" step=".01" required></label>
+    <label>Packing cost (RM)<input type="number" name="packaging" min="0" step=".01" placeholder="Use template"></label>
+    <label>HS code<input name="hs" inputmode="numeric" pattern="[0-9.]{6,14}" maxlength="14" placeholder="Enter HS code"></label>
+    <label>Trade terms<select name="terms"><option>DAP</option><option>DDP</option></select></label>
+    <label>Freight estimate<select name="mode"><option value="weight">Billable weight</option><option value="quote">Flat quote</option></select></label>
+    <fieldset class="insights-outside"><legend>Measured outside carton size for market quotes</legend>
+      <label>Width (cm)<input name="outsideWidth" type="number" min=".1" max="2000" step="any" placeholder="Optional"></label>
+      <label>Depth (cm)<input name="outsideDepth" type="number" min=".1" max="2000" step="any" placeholder="Optional"></label>
+      <label>Height (cm)<input name="outsideHeight" type="number" min=".1" max="2000" step="any" placeholder="Optional"></label>
+    </fieldset>
+    <button class="batch-primary" type="submit">Update market assumptions</button>
+  </form>
+    </details>
+  <details><summary>Customs and market details</summary>
+    <form id="insights-exterior-form" class="batch-fields">
+      <h4>Outside carton measurements</h4>
+      <p id="insights-exterior-context"></p>
+      <fieldset class="insights-outside"><legend>Original carton</legend>
+        <label>Width (cm)<input name="beforeWidth" type="number" min=".1" max="2000" step="any"></label>
+        <label>Depth (cm)<input name="beforeDepth" type="number" min=".1" max="2000" step="any"></label>
+        <label>Height (cm)<input name="beforeHeight" type="number" min=".1" max="2000" step="any"></label>
+      </fieldset>
+      <fieldset class="insights-outside"><legend>Optimised carton</legend>
+        <label>Width (cm)<input name="afterWidth" type="number" min=".1" max="2000" step="any"></label>
+        <label>Depth (cm)<input name="afterDepth" type="number" min=".1" max="2000" step="any"></label>
+        <label>Height (cm)<input name="afterHeight" type="number" min=".1" max="2000" step="any"></label>
+      </fieldset>
+      <button class="batch-primary" type="submit">Save measurements</button>
+      <p id="insights-exterior-status" role="status"></p>
+    </form>
+    <details><summary>Edit illustrative freight, duties and taxes</summary>
+    <form id="market-profiles"><div id="market-profile-fields" class="batch-table"></div><button class="batch-primary" type="submit">Save rate assumptions</button></form>
   </details>
+  <div class="batch-notice"><p>Freight, duty and tax inputs are illustrative. Verify the tax base, HS classification, origin eligibility, restrictions and documents for each shipment. Zero is an editable starting value.</p>
+    <div class="batch-actions"><label>Mark checks for <select id="market-check-destination"></select></label><label><input type="checkbox" id="market-origin-check"> ATIGA origin checked</label><label><input type="checkbox" id="market-document-check"> Restrictions and documents checked</label><a href="https://atr.asean.org/" target="_blank" rel="noopener">ASEAN Trade Repository ↗</a></div>
+  </div>
+  </details>
+  <details><summary>Financial assumptions and packing productivity</summary>
+  <form id="report-inputs" class="batch-fields">
+    <label>Orders per month<input name="monthly" type="number" min="0" max="1000000" step="1" required></label>
+    <label>Subscription (RM / month)<input name="subscription" type="number" min="0" max="100000" step=".01" required></label>
+    <label>Labour cost (RM / hour)<input name="labourRate" type="number" min="0" max="100000" step=".01" placeholder="Optional"></label>
+    <fieldset class="insights-outside"><legend>Packing productivity</legend>
+    <label>Traditional minutes per order<input name="beforeMinutes" type="number" min=".1" max="300" step=".1" required></label>
+    <label>Template minutes per order<input name="afterMinutes" type="number" min=".1" max="300" step=".1" required></label>
+    <label>Traditional setup (min / month)<input name="setupBefore" type="number" min="0" max="43200" step="1" required></label>
+    <label>Template setup (min / month)<input name="setupAfter" type="number" min="0" max="43200" step="1" required></label>
+    <label>Packing hours per month<input name="hours" type="number" min="0" max="100000" step=".1" required></label>
+    <label>Packing days per month<input name="days" type="number" min="1" max="31" step="1" required></label>
+    </fieldset>
+    <button class="batch-primary" type="submit">Update projection</button>
+  </form>
+  </details>
+  <p class="analysis-note">Use the form buttons to save individual changes, or save the profile and projection together.</p>
+  <button class="batch-primary" type="button" id="insights-save-settings">Save and recalculate</button>
+  </dialog>
 </section>
 </main><script src="vendor/xlsx.mini.min.js"></script><script type="module" src="batch-workbench.js"></script><script type="module" src="app.js"></script></body></html>

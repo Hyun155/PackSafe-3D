@@ -262,7 +262,7 @@ function showPlan({units = [], protection, referenceFits, message = '', plannedC
   const heading = $('#studio-photo-name');
   heading.hidden = !layout;
   heading.textContent = layout ? names.join(', ') : '';
-  $('#studio-photo-start').textContent = layout ? 'Edit photo or model details' : 'Add a photo or model';
+  $('#studio-photo-start').textContent = layout ? 'Edit photo or model' : 'Upload photo';
   $('#product-quote').hidden = !layout;
   const comparison = $('#box-comparison');
   comparison.hidden = !layout;

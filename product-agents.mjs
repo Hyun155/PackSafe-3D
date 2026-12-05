@@ -50,7 +50,7 @@ async function callAgent(messages, schema, signal, limit = 110_000) {
 }
 
 function validAnalysis(input) {
-  const {packing,market,business,invalidRows,cradleCostsPending} = input ?? {};
+  const {packing,market,business,invalidRows,cradleCostsPending,batch} = input ?? {};
   const integer = (value,min,max) => Number.isInteger(value) && value >= min && value <= max;
   return packing && market && business &&
     countries.includes(packing.destination) && countries.includes(market.destination) &&
@@ -58,14 +58,18 @@ function validAnalysis(input) {
       business.monthlyGain,business.monthlyAfter].every(Number.isFinite) &&
     integer(packing.qty,1,12) && typeof packing.fragile === 'boolean' && typeof market.verified === 'boolean' &&
     integer(business.orders,0,1000000) && (business.breakEven === null || integer(business.breakEven,0,Number.MAX_SAFE_INTEGER)) &&
-    integer(invalidRows,0,5000) && (cradleCostsPending === undefined || typeof cradleCostsPending === 'boolean');
+    integer(invalidRows,0,5000) && (cradleCostsPending === undefined || typeof cradleCostsPending === 'boolean') &&
+    (batch === undefined || (batch && integer(batch.orders,1,5000) &&
+      integer(batch.units,batch.orders,batch.orders * 12) && integer(batch.cartonSizes,1,batch.orders)));
 }
 
-function analysisActions({packing,market,business,invalidRows,cradleCostsPending}) {
+function analysisActions({packing,market,business,invalidRows,cradleCostsPending,batch}) {
   const actions = {
     verify_fit: 'Pack and weigh a sample before committing to the fitted carton or quoting freight.',
     confirm_freight: 'Get a courier quote for the measured parcel to ' + packing.destination + ' and check the expected billable weight.',
   };
+  if (batch) actions.prepare_batch = 'Prepare ' + batch.orders + ' cartons across ' + batch.cartonSizes +
+    ' inside sizes for ' + batch.units + ' items. Use the materials list and check a sample of each size.';
   if (packing.fragile && packing.qty > 1) actions.separate_items = 'Check that fragile items stay separated when the packed carton is tilted.';
   if (packing.costAfter >= packing.costBefore) actions.review_carton = 'Review the carton size and insert cost before switching. The fitted design has no estimated packing and freight saving for this parcel.';
   if (!market.verified) actions.verify_market = 'Check import requirements and confirm freight and taxes for ' + market.destination + ' before quoting buyers.';
@@ -113,18 +117,18 @@ export async function handleBatchReview(req, res, url) {
       }
       const {packing:{qty,fragile,destination,costBefore,costAfter,volumeSaved},
         market:{destination:market,contribution,nextContribution,verified},
-        business:{orders,monthlyGain,monthlyAfter,breakEven},invalidRows,cradleCostsPending} = input;
+        business:{orders,monthlyGain,monthlyAfter,breakEven},invalidRows,cradleCostsPending,batch} = input;
       const actions = analysisActions(input);
       const schema = {
         type:'object', additionalProperties:false, required:['actions'],
         properties:{actions:{type:'array',minItems:2,maxItems:3,items:{type:'string',enum:Object.keys(actions)}}},
       };
       const result = await callAgent([
-        {role:'system',content:'Prioritize the two or three most useful next steps for this packing decision. Consider carton cost and fragility, the leading destination and its estimated contribution, and monthly results together. If the optimized projection shows a loss, select review_profit first. Also consider unresolved rows and unverified import checks. Use only available action IDs. Return JSON.'},
+        {role:'system',content:'Prioritize the two or three most useful next steps for this packing decision. Consider carton cost and fragility, the leading destination and its estimated contribution, and monthly results together. If the optimized projection shows a loss, select review_profit first. For batch intake, use the whole-batch totals and prioritize actionable carton and material preparation. Also consider unresolved rows and unverified import checks. Use only available action IDs. Return JSON.'},
         {role:'user',content:JSON.stringify({
           packing:{qty,fragile,destination,costBefore,costAfter,volumeSaved},
           market:{destination:market,contribution,nextContribution,verified},
-          business:{orders,monthlyGain,monthlyAfter,breakEven},invalidRows,availableActions:actions,
+          business:{orders,monthlyGain,monthlyAfter,breakEven},invalidRows,batch,availableActions:actions,
         })},
       ],schema,cancel.signal,35_000);
       const selected = Array.isArray(result.actions) ? result.actions.filter(key => Object.hasOwn(actions,key)) : [];

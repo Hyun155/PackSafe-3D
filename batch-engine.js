@@ -143,11 +143,20 @@ export function designFor(product, qty, saved) {
       design.before[side] = Math.max(design.before[side], design.needed[side]);
     }
   }
+  for (const side of ['before','after']) {
+    const measurement = saved?.exterior?.[side];
+    const box = design[side];
+    if (measurement && ['width','depth','height'].every(axis => measurement.inside[axis] === box[axis] &&
+        Number.isFinite(measurement.outside[axis]) && measurement.outside[axis] >= box[axis])) {
+      box.exterior = measurement.outside;
+    }
+  }
   return design;
 }
 
 export function shipping(box, actual, profile, quote = false) {
-  const volume = box.width * box.depth * box.height;
+  const size = box.exterior ?? box;
+  const volume = size.width * size.depth * size.height;
   const volumetric = volume / profile.divisor;
   const billable = Math.ceil((Math.max(actual, volumetric) - 1e-9) / profile.increment) * profile.increment;
   return {volume, actual, volumetric, billable, amount: quote ? profile.flat : billable * profile.rate};

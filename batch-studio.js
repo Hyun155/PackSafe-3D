@@ -4,7 +4,7 @@ import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {drawCradle} from './cradle-view.js';
 import {makeProductArt} from './product-art.js';
 
-const colors = {cardboard: 0xc89053, lid: 0xdeab6e, honeycomb: 0xd79e49, divider: 0xe7c083, filling: 0xa3cebe};
+const colors = {cardboard: 0xc89053, lid: 0xdeab6e, honeycomb: 0xd79e49, divider: 0xe7c083, filling: 0xe5bb83};
 const set = (color, extra) => new THREE.MeshStandardMaterial({color, roughness: .8, ...extra});
 const namespace = 'http://www.w3.org/2000/svg';
 
@@ -62,7 +62,7 @@ function positions(product, box, design) {
 }
 
 function assembly(config, which, texture, asset) {
-  const {product, design, removed, open, exploded} = config;
+  const {product, design, removed, open, exploded, explosion = 1, xray, selected, protection = true} = config;
   const model = () => {
     const unit = asset.clone(true);
     unit.scale.set(product.width,product.height,product.depth);
@@ -76,20 +76,21 @@ function assembly(config, which, texture, asset) {
   const box = design[which];
   const {width: w, depth: d, height: h} = box;
   const base = new THREE.Group();
-  const material = set(colors.cardboard);
-  const flapMaterial = set(colors.lid);
+  const cartonFinish = xray ? {transparent:true, opacity:.14, depthWrite:false} : {};
+  const material = set(colors.cardboard, cartonFinish);
+  const flapMaterial = set(colors.lid, cartonFinish);
   const divider = set(colors.divider);
   const filling = set(colors.filling);
   const sleeveMaterial = set(colors.honeycomb, {transparent: true, opacity: .34, depthWrite: false, side: THREE.DoubleSide});
   const honeycomb = set(0xc99148, {map: texture, transparent: true, opacity: .54, depthWrite: false, side: THREE.DoubleSide});
-  const fitted = which === 'after';
+  const fitted = which === 'after' && protection;
   const cradle = fitted && design.cradle;
   const cradleMaterials = cradle ? {frame:set(0x333c46),collar:set(0xefd1a2),strap:set(0xed9b32)} : {};
   const owned = [material, flapMaterial, divider, sleeveMaterial, honeycomb, filling, ...Object.values(cradleMaterials)];
   const t = Math.min(.45, Math.min(w,d,h) * .07);
   const piece = (width, height, depth, x, y, z, shade = material) =>
     base.add(mesh(new THREE.BoxGeometry(width, height, depth), shade, x, y, z));
-  const overhang = exploded ? Math.max(2, h * .25) : 0;
+  const overhang = exploded ? Math.max(2, h * .25) * explosion : 0;
   piece(w + t, t, d + t, 0, -t / 2 - overhang, 0);
   const visibleWall = open || exploded ? h * .21 : h;
   piece(w, h, t, 0, h / 2, -d / 2 - t / 2);
@@ -117,7 +118,7 @@ function assembly(config, which, texture, asset) {
   if (fitted) {
     const pad = (h - design.slot.height) / 2;
     piece(w - t, pad, d - t, 0, pad / 2 - overhang / 2, 0, divider);
-    if (exploded || !open) piece(w - t, pad, d - t, 0, h - pad / 2 + overhang * 3.7, 0, divider);
+    if (exploded || (!open && !xray)) piece(w - t, pad, d - t, 0, h - pad / 2 + overhang * 3.7, 0, divider);
     const xSpan = (Math.max(...design.rows) - 1) * (design.slot.width + design.padding) + design.slot.width;
     const zSpan = (design.rows.length - 1) * (design.slot.depth + design.padding) + design.slot.depth;
     const xGap = (w - xSpan) / 2;
@@ -130,12 +131,17 @@ function assembly(config, which, texture, asset) {
     }
   }
   items.forEach(({x, y, z, endOfRow}, index) => {
-    const lift = exploded ? h * .57 : 0;
+    const lift = exploded ? h * .57 * explosion : 0;
     if (cradle) drawCradle(base,{item:product,cradle,x,z},y - cradle.clearance + lift * .46,cradleMaterials);
     if (!removed.has(index)) {
       const unit = model();
       unit.position.set(x, y + lift, z);
+      unit.userData.packedItem = index;
       base.add(unit);
+      if (selected === index) {
+        unit.updateMatrixWorld(true);
+        base.add(new THREE.BoxHelper(unit, 0x4b63d8));
+      }
       if (fitted && !cradle) {
         const width = product.width + design.sleeve * 2;
         const depth = product.depth + design.sleeve * 2;
@@ -169,15 +175,17 @@ function assembly(config, which, texture, asset) {
     base.traverse(object => {
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       if (materials.some(shade => owned.includes(shade))) object.geometry?.dispose();
+      if (object.type === "BoxHelper") object.dispose();
     });
     owned.forEach(shade => shade.dispose());
     base.removeFromParent();
   }};
 }
 
-function makeView(host) {
-  const renderer = new THREE.WebGLRenderer({antialias: true, alpha: false});
-  renderer.setClearColor(0xf1f5fb);
+function makeView(host, onPick, onRotation) {
+  const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+  renderer.setClearColor(0xf1f5fb, 0);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const camera = new THREE.PerspectiveCamera(38, 1, .1, 30000);
   const scene = new THREE.Scene();
@@ -185,13 +193,57 @@ function makeView(host) {
   const key = new THREE.DirectionalLight(0xfff3dc, 2.1);
   key.position.set(35,65,32);
   scene.add(key);
+  const fill = new THREE.DirectionalLight(0xdce9ff, 1.35);
+  fill.position.set(-28, 22, -18);
+  scene.add(fill);
   const canvas = renderer.domElement;
   canvas.setAttribute('aria-label', 'Interactive 3D carton');
   host.replaceChildren(canvas);
   const controls = new OrbitControls(camera, canvas);
   controls.maxPolarAngle = Math.PI * .73;
   controls.addEventListener('change', draw);
-  let model;
+  let model, origin, rotationFrame;
+  function rotate(enabled) {
+    cancelAnimationFrame(rotationFrame);
+    controls.autoRotate = enabled;
+    onRotation(enabled);
+    if (!enabled) return;
+    function tick() {
+      if (host.clientWidth && host.clientHeight) controls.update();
+      rotationFrame = requestAnimationFrame(tick);
+    }
+    rotationFrame = requestAnimationFrame(tick);
+  }
+  controls.autoRotateSpeed = .65;
+  controls.addEventListener('start', () => rotate(false));
+  const raycaster = new THREE.Raycaster();
+  canvas.addEventListener('pointerdown', event => {origin = [event.clientX,event.clientY];});
+  canvas.addEventListener('pointerup', event => {
+    if (!origin || !model || Math.hypot(event.clientX-origin[0],event.clientY-origin[1]) > 5) return;
+    const bounds = canvas.getBoundingClientRect();
+    raycaster.setFromCamera(new THREE.Vector2(
+      (event.clientX-bounds.left)/bounds.width*2-1, 1-(event.clientY-bounds.top)/bounds.height*2),camera);
+    for (const hit of raycaster.intersectObject(model.base, true)) {
+      let item = hit.object;
+      while (item && item.userData.packedItem === undefined) item = item.parent;
+      if (item) {
+        onPick(item.userData.packedItem);
+        break;
+      }
+    }
+  });
+  function frame(direction = [.72,.71,.95]) {
+    if (!model) return;
+    const bounds = new THREE.Box3().setFromObject(model.base);
+    const center = bounds.getCenter(new THREE.Vector3());
+    const span = bounds.getSize(new THREE.Vector3()).length();
+    controls.target.copy(center);
+    camera.position.copy(center).addScaledVector(new THREE.Vector3(...direction).normalize(), span * 1.42 / Math.min(camera.aspect,1));
+    controls.minDistance = span * .46;
+    controls.maxDistance = span * 4;
+    controls.update();
+    draw();
+  }
   function draw() {
     renderer.render(scene,camera);
   }
@@ -213,17 +265,24 @@ function makeView(host) {
       model = next;
       if (next) {
         scene.add(next.base);
-        if (reset) {
-          const bounds = new THREE.Box3().setFromObject(next.base);
-          const center = bounds.getCenter(new THREE.Vector3());
-          const span = bounds.getSize(new THREE.Vector3()).length();
-          controls.target.copy(center);
-          camera.position.copy(center).addScaledVector(new THREE.Vector3(.72,.71,.95).normalize(), span * 1.42 / Math.min(camera.aspect,1));
-          controls.minDistance = span * .46;
-          controls.maxDistance = span * 4;
-          controls.update();
-        }
+        if (reset) frame();
       }
+      draw();
+    },
+    frame,
+    rotate,
+    zoom(factor) {
+      camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);
+      controls.update();
+      draw();
+    },
+    cameraState() {return {position:camera.position.clone(), target:controls.target.clone(), min:controls.minDistance, max:controls.maxDistance};},
+    restoreCamera(state) {
+      camera.position.copy(state.position);
+      controls.target.copy(state.target);
+      controls.minDistance = state.min;
+      controls.maxDistance = state.max;
+      controls.update();
       draw();
     },
     image() {draw(); return canvas.toDataURL('image/png');},
@@ -235,6 +294,7 @@ function makeView(host) {
       return makeProductArt(renderer,group,Math.max(product.width,product.height,product.depth));
     },
     dispose() {
+      rotate(false);
       resize.disconnect();
       model?.dispose();
       controls.dispose();
@@ -299,34 +359,56 @@ function diagram(config, which) {
   return svg;
 }
 
-export function createPackingStudio(host) {
+export function createPackingStudio(host, onPick, onRotation) {
   const texture = honeycombTexture();
   const standIn = bottle();
   const generic = new THREE.Group();
   generic.add(mesh(new THREE.BoxGeometry(1,1,1),set(0x6585a3),0,.5,0));
   let view;
   try {
-    view = makeView(host);
+    view = makeView(host, onPick, onRotation);
   } catch {}
   const shape = config => /(?:chili|chilli|sos cili|bottle|bottled)/i.test(config.product.name) ? standIn : generic;
   return {
     interactive: Boolean(view),
+    camera(preset) {
+      const directions = {front:[0,0,1],back:[0,0,-1],side:[1,0,0],top:[0,.98,.2]};
+      view?.frame(directions[preset]);
+    },
+    zoom(factor) {view?.zoom(factor);},
+    rotate(enabled) {view?.rotate(enabled);},
     show(config, asset, reset = false) {
       if (view) view.render(config ? assembly(config, config.view, texture, asset ?? shape(config)) : null, reset);
       else host.replaceChildren(...(config ? [diagram(config,config.view === 'asset' ? 'after' : config.view)] : []));
     },
+    showBaseline(asset, reset) {
+      if (!view || !asset) return;
+      view.render({base:asset,dispose:() => asset.removeFromParent()},reset);
+    },
+    snapshot() {return view?.image();},
     productArt(asset, product) {
       return asset && view?.productArt(asset,product);
     },
-    reference(config, asset) {
-      const final = {...config, open:true, exploded:false, removed:new Set()};
+    reference(config, asset, preset) {
+      const final = {...config, open:true, exploded:preset === "exploded", explosion:1, xray:false, selected:null, protection:true, removed:new Set()};
       if (!view) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(diagram(final,'after')));
+      const camera = view.cameraState();
       view.render(assembly(final,'after',texture,asset ?? shape(config)),true);
+      if (preset === 'top') view.frame([0,.98,.2]);
+      if (preset === 'side') view.frame([1,0,0]);
       const data = view.image();
-      view.render(assembly(config,config.view,texture,asset ?? shape(config)),true);
+      view.render(assembly(config,config.view,texture,asset ?? shape(config)),false);
+      view.restoreCamera(camera);
       return data;
     },
   };
+}
+
+export async function loadBaselineScene(variant) {
+  const response = await fetch('./assets/hi3d-packsafe-baseline-item-a-' + variant + '_1.glb');
+  if (!response.ok) throw new Error('The original packing model could not be loaded.');
+  const {scene} = await new GLTFLoader().parseAsync(await response.arrayBuffer(),'');
+  return scene;
 }
 
 export async function prepareModel(file) {

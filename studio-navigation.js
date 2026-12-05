@@ -26,6 +26,10 @@ for (const button of controls) {
 }
 window.addEventListener('hashchange', () => {
   const mode = modeFromLink();
-  if (mode) selectStudioMode(mode);
+  if (!mode) return;
+  selectStudioMode(mode);
+  if (['#studio-photo', '#studio-batch'].includes(location.hash)) {
+    document.getElementById('studio').scrollIntoView();
+  }
 });
 selectStudioMode(modeFromLink(true) ?? 'photo');

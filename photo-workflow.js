@@ -211,9 +211,10 @@ export function setupPhotoWorkflow({loadModel, forgetModel, analyzeProduct, clea
       'Send this photo to Hi3D and use generation credits.';
     if (apiReady) status.textContent = taskId ? 'Checking your existing Hi3D generation…' :
       lastModelId ? 'Restore the last generated model or choose a new photo.' :
-        (provider === 'oauth' ? 'Get a quote, then confirm generation to import the model automatically.' :
+        (provider === 'oauth' ? 'Review the credit quote before generating.' :
           'Your photo is sent only when you confirm and select Generate in Hi3D.');
     controls();
+    if (apiReady && (taskId || lastModelId)) send.closest("details").open = true;
     if (apiReady && taskId) void withJob(waitForModel);
   }).catch(controls);
   function choosePhoto(file) {
@@ -506,6 +507,7 @@ export function setupPhotoWorkflow({loadModel, forgetModel, analyzeProduct, clea
   function previewDimensions() {
     const preview = $('#dimension-preview');
     const result = bounds && calibratedDimensions(bounds, height.valueAsNumber, source.value);
+    $('#photo-form').hidden = !bounds;
     $('#analyze-photo-model').disabled = !result?.dimensions;
     if (!bounds) preview.textContent = 'Generate or import a 3D model to preview its dimensions.';
     else if (source.value === 'height' && !height.value) preview.textContent = 'Enter the product height to calculate its width and depth.';
@@ -523,7 +525,7 @@ export function setupPhotoWorkflow({loadModel, forgetModel, analyzeProduct, clea
     height.required = !calibrated;
     $('#scale-help').textContent = calibrated
       ? 'Use this only if the GLB has verified physical dimensions in metres. Hi3D-generated models may be unscaled.'
-      : 'Use a height from the label, product listing, or one measurement. SafePack derives width and depth from the upright model.';
+      : 'Enter a known height to estimate width and depth.';
     previewDimensions();
   }
   source.addEventListener('change', updateScaleSource);
