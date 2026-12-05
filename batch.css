@@ -1,0 +1,133 @@
+.site-header {
+  min-height: 68px;
+  height: auto;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  padding-block: 12px;
+}
+.site-header .brand {text-decoration: none; color: #18243c; white-space: nowrap}
+.site-header nav, .batch-actions {display: flex; gap: 8px 16px; flex-wrap: wrap; align-items: center}
+.site-header nav a, .batch-link {font-size: .84rem; font-weight: 650; color: #324678; text-decoration: none}
+.site-header nav a:hover, .batch-link:hover {text-decoration: underline}
+.batch-panel, #photo-title, #product-analysis {scroll-margin-top: 18px}
+.batch-heading p {color: #455774; max-width: 64ch; line-height: 1.5}
+.batch-actions {gap: 8px}
+.batch-primary {
+  display: inline-block;
+  border: 1px solid #314fba;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: #314fba;
+  color: #fff;
+  font-size: .84rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.batch-tiles {display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-block: 14px}
+.batch-tiles article {border: 1px solid #fff; background: #f8fbffb8; border-radius: 14px; padding: 15px 17px}
+.batch-tiles article span {display: block; color: #455774; font-size: .8rem; font-weight: 650}
+.batch-tiles article strong {display: block; margin-top: 5px; font-size: clamp(1.15rem,3vw,1.7rem); line-height: 1.15; letter-spacing: -.025em}
+.batch-panel {margin-top: 16px; padding: clamp(15px, 2.5vw, 28px); border: 1px solid #fff; border-radius: 20px; background: #f8fbffdb}
+.batch-heading {display: flex; align-items: start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 15px}
+.batch-heading h2 {margin: 0 0 4px; font-size: clamp(1.2rem,2.7vw,1.55rem); letter-spacing: -.025em}
+.batch-heading p, .batch-notice {font-size: .85rem}
+.batch-upload {position: relative; display: grid; width: min(100%,31rem); padding: 13px 15px; border: 1px dashed #7c94c8; background: #f7faff; border-radius: 10px; gap: 3px; cursor: pointer}
+.batch-upload:hover, .batch-upload:focus-within {background: #eaf1ff; border-color: #314fba}
+.batch-upload input, .batch-file-button input {position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer}
+.batch-upload span, .batch-status, .batch-table caption {color: #425674; font-size: .8rem; font-weight: 500}
+.batch-status {margin: 8px 0; line-height: 1.45}
+.batch-status:empty, .batch-table:empty, #studio-items:empty {display: none}
+.batch-table {overflow-x: auto; margin: 12px 0; border: 1px solid #d5e0ef; border-radius: 10px; background: #fff9}
+.batch-table table {width: 100%; border-collapse: collapse; font-size: .84rem; color: #253858}
+.batch-table caption {text-align: left; font-weight: 700; padding: 9px 11px; background: #f2f6fd}
+.batch-table th, .batch-table td {text-align: left; padding: 9px 11px; line-height: 1.35; border-bottom: 1px solid #dce5f1}
+.batch-table thead th {color: #344a77; font-size: .77rem; font-weight: 700; background: #edf3fb; white-space: nowrap}
+.batch-table tbody tr:last-child > * {border-bottom: 0}
+.batch-table tbody tr:nth-child(even) {background: #f8fbff}
+.batch-table a {color: #244498; font-weight: 650}
+.batch-panel details {margin: 12px 0; font-size: .85rem}
+.batch-panel summary {color: #304674; font-weight: 650; cursor: pointer}
+.batch-fields {display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 10px 0}
+.batch-fields label {display: grid; gap: 4px; min-width: 92px; max-width: 100%; color: #314464}
+.batch-fields input, .batch-fields select, #market-profile-fields input {font: inherit; width: 100%; min-height: 35px; padding: 5px 8px; border: 1px solid #a8bad4; border-radius: 7px; background: #fff; color: #18243c}
+.batch-fields input[type=number] {width: 100px; max-width: 100%}
+.batch-fields :is(input, select):disabled {opacity: .65}
+#market-profile-fields input {width: 75px}
+.studio-canvas {height: clamp(245px,32vw,400px); display: grid; place-items: center; position: relative; background: #f1f5fb; overflow: hidden; border: 1px solid #d5e0ef; border-radius: 12px}
+.studio-canvas canvas, .studio-canvas svg {width: 100%; height: 100%}
+.studio-canvas canvas {position: absolute; inset: 0}
+.studio-canvas svg {display: block}
+.studio-reference {display: block; width: min(100%, 490px); margin-top: 10px; border-radius: 9px; border: 1px solid #d5e0ef; background: #f1f5fb}
+.studio-actions, #studio-items {margin-top: 10px}
+.batch-file-button {position: relative; display: inline-block; padding: 8px 11px; background: #eff6ff; border: 1px solid #c9d7eb; border-radius: 10px; color: #213456}
+.batch-file-button:focus-within {outline: 3px solid #385ed1; outline-offset: 2px}
+.batch-notice {line-height: 1.5; padding: 11px 13px; border: 1px solid #d7e2ef; border-radius: 10px; background: #f2f7ff; color: #384e6b; margin-top: 14px}
+.batch-notice .batch-actions {margin-top: 5px; gap: 8px 14px}
+.batch-notice a {color: #25458c}
+.studio-panel {margin-top: 0}
+.studio-heading h1 {margin: 0 0 5px}
+.studio-modes {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 15px;
+  border: 1px solid #d6e0f2;
+  border-radius: 12px;
+  background: #eef2fa;
+}
+.studio-modes button {border-color: transparent; background: transparent}
+.studio-modes button[aria-pressed="true"] {background: #fff; border-color: #b7c7ee; color: #254498}
+.studio-layout {display: grid; grid-template-columns: minmax(0,1.75fr) minmax(250px,1fr); gap: 14px; align-items: start}
+.studio-layout .stage, .studio-layout .studio-canvas {position: relative; top: auto; width: 100%; min-height: 0; height: clamp(300px,37vw,455px); box-shadow: none}
+.studio-layout .stage {border: 1px solid #d5e0ef; border-radius: 12px}
+.studio-layout #viewport {inset: 48px 0 67px}
+.studio-product-analysis {padding: 16px; border: 1px solid #d5e0ef; border-radius: 12px; background: #f1f7ff; min-width: 0; box-shadow: none}
+.studio-product-analysis h2 {margin-bottom: 10px}
+.studio-product-analysis #order-status {margin-top: 7px; line-height: 1.45}
+.studio-product-analysis .packing-plan > button {margin: 3px 3px 0 0}
+.studio-product-analysis .quote small {margin-top: 5px}
+.studio-product-name {font-size: 1rem; font-weight: 700; overflow-wrap: anywhere}
+.studio-photo-action, .studio-product-analysis .batch-actions {margin-top: 9px}
+#studio-batch-summary {font-size: .85rem; color: #344b73}
+#studio-batch-summary dl {margin: 8px 0}
+#studio-batch-summary dl div {display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; padding: 7px 0; border-top: 1px solid #d5e0ef}
+#studio-batch-summary dt {font-weight: 650}
+#studio-batch-summary dd {margin: 0; overflow-wrap: anywhere}
+#studio .photo-workflow {margin: 15px 0 0; border-color: #d5e0ef; border-radius: 12px}
+#studio .drop-lab {margin-bottom: 0; border-color: #d5e0ef; border-radius: 12px}
+#studio-model-dialog {
+  width: min(760px, calc(100vw - 26px));
+  max-height: calc(100dvh - 26px);
+  padding: clamp(13px, 3vw, 24px);
+  border: 1px solid #c4d1e8;
+  border-radius: 18px;
+  color: #18243c;
+  background: #f8fbff;
+  box-shadow: 0 20px 70px #22365e50;
+}
+#studio-model-dialog::backdrop {background: #20335466}
+#studio #studio-model-dialog .photo-workflow {margin: 0; padding: 0; border: 0; background: transparent}
+#studio #studio-model-dialog .photo-workflow h2 {font-size: .92rem}
+#studio-cut-list {margin-bottom: 4px}
+.analysis-panel {border-top: 3px solid #435aad}
+.analysis-comparison {margin: 0; border-block: 1px solid #d5e0ef}
+.analysis-comparison > div {display: grid; grid-template-columns: 9.5rem minmax(0,1fr); gap: 6px 16px; padding: 12px 0}
+.analysis-comparison > div + div {border-top: 1px solid #d5e0ef}
+.analysis-comparison dt {color: #364c79; font-size: .82rem; font-weight: 700}
+.analysis-comparison dd {margin: 0; min-width: 0; display: grid; gap: 4px}
+.analysis-comparison strong {font-size: 1rem; overflow-wrap: anywhere}
+.analysis-comparison dd span, .analysis-note {color: #425674; font-size: .8rem; line-height: 1.45}
+.analysis-recommendation {margin-top: 12px; padding: 5px 12px; border-left: 3px solid #7ab09f; background: #eef8f4}
+.analysis-recommendation ol {margin: 7px 0 10px; padding-left: 21px; display: grid; gap: 5px; font-size: .85rem; line-height: 1.45}
+.analysis-recommendation ol li:first-child {font-weight: 650}
+.analysis-note {margin-top: 9px}
+.analysis-settings > .batch-actions {margin: 10px 0}
+@media (max-width: 650px) {
+  .batch-tiles article {padding: 11px}
+  .analysis-comparison > div {grid-template-columns: 1fr; gap: 4px}
+  .studio-layout {grid-template-columns: minmax(0,1fr)}
+  .studio-layout .stage, .studio-layout .studio-canvas {height: 300px}
+}
