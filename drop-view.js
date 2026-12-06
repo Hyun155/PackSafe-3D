@@ -1,7 +1,6 @@
 import {createBubbleWrap} from './bubble-wrap-view.js';
 import * as THREE from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
-import {drawCradle} from './cradle-view.js';
 import {dropCarton,sampleDrop} from './drop-physics.js';
 
 const cm = 100;
@@ -201,16 +200,8 @@ function buildDropScene(product, run, floorWidth) {
     }
   }
 
-  let moveCollars;
   let basePad, topPad;
-  if (run.travel) {
-    const cradle = {clearance:neutral,rail:run.rail * cm};
-    const frame = new THREE.Group();
-    carton.add(frame);
-    moveCollars = drawCradle(frame,{item:product,cradle,x:0,z:0},0,
-      {frame:material(0x383f4a),collar:material(0xffd99a),strap:material(0xe89432)});
-    frame.traverse(object => {if (object.geometry) ownedGeometry.push(object.geometry);});
-  } else if (!product.loose) {
+  if (!product.loose) {
     basePad = block(carton,width,1,depth,0,neutral / 2,0,pad);
     topPad = block(carton,width,1,depth,0,height - neutral / 2,0,pad);
   }
@@ -220,8 +211,7 @@ function buildDropScene(product, run, floorWidth) {
     const relative = (itemY - boxY) * cm;
     carton.position.y = boxY * cm;
     item.position.y = relative;
-    if (moveCollars) moveCollars(relative - neutral);
-    else if (basePad) {
+    if (basePad) {
       basePad.scale.y = THREE.MathUtils.clamp(relative,.02,neutral);
       basePad.position.y = basePad.scale.y / 2;
       topPad.scale.y = THREE.MathUtils.clamp(height - relative - itemHeight,.02,neutral);

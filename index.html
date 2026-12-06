@@ -111,7 +111,6 @@
     <label>Inside height (cm)<input name="height" type="number" min="1" max="2000" step=".1" required></label>
     <label>Materials per carton (RM)<input name="materials" type="number" min="0" max="100000" step=".01" required></label>
     <label>Carton and inserts (kg)<input name="tare" type="number" min=".001" max="100" step=".001" required></label>
-    <label id="studio-include-cradle" hidden><input name="includesCradle" type="checkbox"> Costs and weight include all cradles</label>
     <button class="batch-primary" type="submit">Apply carton to this template</button><button id="studio-reset" type="button">Reset carton</button>
   </form><p class="batch-status" id="studio-box-status" role="status"></p></details>
   <div class="studio-layout">
@@ -119,10 +118,6 @@
     <aside class="studio-product-analysis" aria-labelledby="batch-product-analysis-title">
       <h2 id="batch-product-analysis-title">Product analysis</h2>
       <div id="studio-batch-summary"></div>
-      <div class="cradle-choice studio-cradle-choice" id="studio-cradle-choice" hidden>
-        <label><input type="checkbox" id="studio-use-cradle" aria-describedby="studio-cradle-note"> Use suspension cradle for this product</label>
-        <p id="studio-cradle-note"></p>
-      </div>
       <div class="batch-actions">
         <button type="button" class="batch-primary" id="studio-model-setup">Set up photo or Hi3D model</button>
       </div>
@@ -170,7 +165,6 @@
     <ol id="batch-review-list" hidden></ol>
   </div>
   <p class="analysis-note">Rates and packing times are estimates. Verify carton fit, protection and import requirements before shipping.</p>
-  <p class="analysis-note" id="analysis-cradle-note" hidden>Some estimates exclude cradle weight and cost. Enter both for the affected templates under Adjust carton size and material cost before comparing freight or profit.</p>
   <details class="analysis-settings"><summary>Edit assumptions and examples</summary>
   <div class="batch-actions"><button type="button" id="analysis-example">Load scope examples</button><button type="button" id="analysis-export">Download detailed workbook</button></div>
   <div class="batch-fields"><label>Packing destination<select id="studio-destination"></select></label></div>

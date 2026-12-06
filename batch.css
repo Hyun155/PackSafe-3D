@@ -72,9 +72,6 @@
 #studio-qty {min-width: 5rem}
 .studio-product-name {font-size: 1rem; font-weight: 700; overflow-wrap: anywhere}
 .studio-product-analysis .batch-actions {margin-top: 9px}
-.studio-cradle-choice label {display: flex; align-items: start; gap: 7px}
-.studio-cradle-choice input {margin: 3px 0 0; accent-color: #2d59ca}
-.studio-cradle-choice p {margin-top: 4px; color: #485875; font-size: .76rem; line-height: 1.4}
 #studio-batch-summary {font-size: .85rem; color: #344b73}
 #studio-batch-summary dl {margin: 8px 0}
 #studio-batch-summary dl div {display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; padding: 7px 0; border-top: 1px solid #d5e0ef}

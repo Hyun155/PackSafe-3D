@@ -3,7 +3,6 @@ import {countries, sampleProduct, sampleOrders, rowsForOrders, defaultProfiles, 
 import {createPackingStudio, prepareModel} from './batch-studio.js';
 import {readCutaway, readBatchModel, saveBatchModel} from './cutaway-cache.js';
 import {setupBatchModelDialog} from './batch-model-setup.js';
-import {fitsCradle} from './suspension-cradle.js';
 import {fillQuantityOptions} from './studio-quantity.js';
 
 const $ = id => document.getElementById(id);
@@ -261,9 +260,8 @@ function renderBatchProduct() {
     ['Items in carton',count(qty)],
     ['Inside carton',dimensions(carton)],
     ['Item dimensions',dimensions(product)],
-    ['Packed weight',count(product.weight * qty + carton.tare) + ' kg estimated' + (quoteNeeded ? ', excluding the cradles' : '')],
+    ['Packed weight',count(product.weight * qty + carton.tare) + ' kg estimated'],
     ['Cushioning', reference ? 'Reference carton'
-      : design.cradle ? 'One suspension cradle per item · ' + count(design.cradle.travel) + ' cm of travel per side'
       : count(design.sleeve) + ' cm sleeves' + (qty > 1 ? ' and dividers' : '') + ', with edge and base padding'],
   ];
   for (const [label,value] of facts) {
@@ -274,8 +272,7 @@ function renderBatchProduct() {
   summary.replaceChildren(node('p',product.name,{class:'studio-product-name'}),rows);
   $('studio-cut-list').replaceChildren(...[
     '1 carton · ' + dimensions(design.after) + ' inside',
-    design.cradle ? qty + ' cradle frames · ' + dimensions(design.slot) + ' each' : qty + ' protective sleeves',
-    ...(design.cradle ? [2 * qty + ' split padded collars', 8 * qty + ' suspension straps'] : []),
+    qty + ' protective sleeves',
     ...(qty > 1 ? ['1 divider set'] : []),
     'Base and lid pads plus side fill as needed',
   ].map(value => node('li',value)));
@@ -320,19 +317,6 @@ function updateModelControls() {
   $('studio-items').hidden = !carton;
 }
 
-function productFitsCradle(product) {
-  return fitsCradle({...product,grams:product.weight * 1000});
-}
-
-function updateCradleCartonEstimates(product, clearQuote) {
-  for (let qty = 1; qty <= 12; qty++) {
-    const carton = state.designs[designKey(product,qty)]?.carton;
-    if (!carton) continue;
-    carton.forCradle ??= Boolean(carton.includesCradle || (product.useCradle && productFitsCradle(product)));
-    if (clearQuote) delete carton.includesCradle;
-  }
-}
-
 function applyBatchProduct(details,file,asset,draftId) {
   const catalogued = state.catalogue.find(item => item.name === details.name);
   if (!catalogued) return false;
@@ -340,9 +324,6 @@ function applyBatchProduct(details,file,asset,draftId) {
   const updated = {...catalogued,width,depth,height,fragility:{standard:'sturdy',fragile:'glass',delicate:'delicate'}[protection],
     weight:grams ? grams / 1000 : catalogued.weight, modelReviewed:true};
   const selected = studioSelection();
-  if (['width','depth','height','fragility','weight','modelReviewed'].some(key => catalogued[key] !== updated[key])) {
-    updateCradleCartonEstimates(catalogued,true);
-  }
   state.catalogue = state.catalogue.map(item => item === catalogued ? updated : item);
   const record = {asset,file};
   models.set(name,record);
@@ -390,13 +371,6 @@ function renderStudio() {
     $('studio-template').value = 'case';
   }
   const group = studioSelection();
-  $('studio-cradle-choice').hidden = !group || scopeExample;
-  const canUseCradle = group && productFitsCradle(group.product);
-  $('studio-use-cradle').disabled = scopeExample || !canUseCradle;
-  $('studio-use-cradle').checked = Boolean(canUseCradle && group.product.useCradle);
-  $('studio-cradle-note').textContent = canUseCradle
-    ? 'Applies to all templates for this product. Check that two sturdy bands fit around the body, clear of handles, lids and delicate parts.'
-    : 'Requires an item weighing 100–2,000 g and measuring at least 3 × 3 × 5 cm (width × depth × height).';
   for (const id of ['studio-template','studio-view','studio-destination','studio-qty','studio-arrange','studio-reset','studio-flaps','studio-layers','studio-image','studio-model-setup']) {
     $(id).disabled = !group || (scopeExample && ['studio-qty','studio-arrange','studio-reset','studio-destination'].includes(id));
   }
@@ -422,10 +396,6 @@ function renderStudio() {
   const key = designKey(group.product,qty);
   const saved = scopeExample ? null : state.designs[key];
   const design = designFor(group.product,qty,saved);
-  const cradleField = field('studio-box-form','includesCradle');
-  $('studio-include-cradle').hidden = !design.cradle;
-  cradleField.checked = Boolean(design.cradle && !design.needsCradleQuote);
-  cradleField.disabled = !design.cradle || scopeExample;
   $('studio-arrange').value = saved?.arrangement ?? 'compact';
   $('studio-qty').value = qty;
   $('studio-qty-hint').textContent = scopeExample ? '' : qty === group.qty
@@ -494,7 +464,6 @@ function renderMarket() {
   for (const id of ['market-check-destination','market-origin-check','market-document-check']) $(id).disabled = scopeExample;
   marketRows = Object.entries(scopeExample ? defaultProfiles(origin) : profiles()).map(([destination,profile]) => ({
     destination,
-    needsCradleQuote:design.needsCradleQuote,
     verification: scopeExample ? null : state.verified[marketFlagKey(destination)],
     ...costOrder({order:{qty,revenue},product,box,profile,terms,quote:mode === 'quote',declared}),
   })).sort((a,b) => b.contribution - a.contribution);
@@ -517,8 +486,8 @@ function materialRows() {
   return plan.groups.map(group => {
     const cartons = group.orders.length;
     const units = cartons * group.qty;
-    return [group.id,group.product.name,cartons,group.design.cradle ? 0 : units,
-      group.qty > 1 ? cartons : 0,group.design.cradle ? units : 0];
+    return [group.id,group.product.name,cartons,units,
+      group.qty > 1 ? cartons : 0];
   });
 }
 
@@ -538,11 +507,8 @@ function renderAnalysis() {
   const packing = packingComparison();
   const [best, next] = marketRows;
   const market = marketScenario();
-  const quantities = materialRows().reduce(([boxes,sleeves,dividers,cradles], row) =>
-    [boxes + row[2],sleeves + row[3],dividers + row[4],cradles + row[5]], [0,0,0,0]);
-  const missingCradleCosts = !scopeExample && plan.groups.some(group => group.design.needsCradleQuote);
-  const studyHasUnpricedCradles = missingCradleCosts || packing?.design.needsCradleQuote || best.needsCradleQuote;
-  $('analysis-cradle-note').hidden = !studyHasUnpricedCradles;
+  const quantities = materialRows().reduce(([boxes,sleeves,dividers], row) =>
+    [boxes + row[2],sleeves + row[3],dividers + row[4]], [0,0,0]);
   const monthlyChange = reportNumbers.gain;
   const {breakEven,monthlyAfter} = reportNumbers;
   const monthlyImpact = money(Math.abs(monthlyChange)) +
@@ -556,7 +522,6 @@ function renderAnalysis() {
   ];
   if (aggregate.orders) {
     businessNote.push('Batch materials: ' + count(quantities[0]) + ' cartons, ' + count(quantities[1]) + ' sleeves, ' + count(quantities[2]) + ' divider sets');
-    if (quantities[3]) businessNote.push(count(quantities[3]) + ' suspension cradles');
   }
   $('analysis-comparison').replaceChildren(...[
     ['Packing', packing ? money(packing.costBefore) + ' → ' + money(packing.costAfter) + ' per parcel' : 'Upload valid orders for a carton comparison',
@@ -565,7 +530,6 @@ function renderAnalysis() {
         dimensions(packing.design.after) + ' fitted carton',
         count(Math.abs(packing.volume)) + (packing.volume < 0 ? '% more volume' : '% less volume'),
         count(packing.before.billable) + ' → ' + count(packing.after.billable) + ' kg billable',
-        ...(packing.design.needsCradleQuote ? ['Cradle costs and weight pending'] : []),
       ].join(' · ') : 'The comparison includes materials and freight.'],
     ['ASEAN market',best.destination + ' leads at ' + money(best.contribution) + ' per order',
       market.qty + ' × ' + market.product + ' from ' + market.origin + ' · ' +
@@ -612,7 +576,7 @@ function exportBatch() {
     Boolean(row.verification?.origin), Boolean(row.verification?.documents)]);
   const templateRows = plan.groups.map(group => [group.id,group.product.name,group.qty,group.design.rows.join(' / '),dimensions(group.design.before),dimensions(group.design.after),group.design.sleeve,group.design.padding,
     group.design.after.tare,group.design.after.materials,
-    group.design.cradle ? group.design.needsCradleQuote ? 'Suspension, cost and weight pending' : 'Suspension' : 'Sleeves']);
+    'Sleeves']);
   const businessRows = [...Object.entries(reportNumbers),
     ...['beforeVolume','afterVolume','beforeWeight','afterWeight','beforeBilled','afterBilled',
       'beforeFreight','afterFreight','beforePackaging','afterPackaging'].map(key => [key,aggregate[key]])];
@@ -621,8 +585,6 @@ function exportBatch() {
   const assumptions = [['Batch origin',state.market.origin],['Batch terms',state.market.terms],...Object.entries(marketAssumptions),
     ['Market comparison',scopeExample ? 'Scope example' : 'Current settings'],
     ['Budget projection',scopeExample ? 'Scope example' : 'Batch mix'],['Rates and protection','Illustrative; verify before shipping'],
-    ...(packing?.design.needsCradleQuote || marketRows.some(row => row.needsCradleQuote) ||
-      plan.groups.some(group => group.design.needsCradleQuote) ? [['Cradle estimates','Missing cradle cost or weight is excluded from the affected templates or projections']] : []),
     ...Object.entries(scopeExample ? reportDefaults : state.report)];
   writeFile('PackSafe-Optimized-Orders.xlsx',[
     ['Orders', [['Order ID','Product','Qty','Destination','Revenue','Template','Actual before kg','Actual after kg','Volume before cm³','Volume after cm³','Volumetric before kg','Volumetric after kg','Billed before kg','Billed after kg','Shipping before MYR','Shipping after MYR','Packaging before MYR','Packaging after MYR','Seller taxes after MYR','Fees after MYR','Total seller costs before MYR','Total seller costs after MYR','Contribution before MYR','Contribution after MYR'],...orders]],
@@ -638,7 +600,7 @@ function exportBatch() {
         .map(([label,key]) => [label,packing.before[key],packing.after[key]]),
       ['Packing and freight MYR',packing.costBefore,packing.costAfter],
     ]]] : []),
-    ['Materials',[['Template','Product','Cartons','Protective sleeves','Divider sets','Suspension cradles'],...materialRows()]],
+    ['Materials',[['Template','Product','Cartons','Protective sleeves','Divider sets'],...materialRows()]],
     ['Markets',[['Destination','Shipping MYR','Billed kg','Packaging MYR','Fees MYR','Duty MYR','VAT GST MYR','Landed cost MYR','Contribution MYR','ATIGA origin checked','Restrictions and documents checked'],...markets]],
     ['Business',[['Metric','Estimate'],...businessRows]],
     ['Assumptions',[['Input','Value'],...assumptions]],
@@ -757,17 +719,6 @@ $('studio-view').addEventListener('change',() => {
   showScene(true);
   renderBatchProduct();
 });
-$('studio-use-cradle').addEventListener('change',event => {
-  const product = studioSelection()?.product;
-  if (!product || scopeExample || !productFitsCradle(product)) return;
-  const useCradle = event.currentTarget.checked;
-  updateCradleCartonEstimates(product,false);
-  state.catalogue = state.catalogue.map(item => item === product ? {...item,useCradle} : item);
-  $('studio-view').value = 'after';
-  applyState();
-  $('studio-product-status').textContent = (useCradle ? 'Suspension cradle enabled' : 'Padded packing restored') +
-    ' for all ' + product.name + ' templates.';
-});
 $('studio-qty').addEventListener('change',event => {
   if (!studioData) return;
   previewQty = Number(event.currentTarget.value);
@@ -790,8 +741,6 @@ $('studio-box-form').addEventListener('submit',event => {
     $('studio-box-status').textContent = 'This arrangement needs at least ' + dimensions(design.needed) + ' inside the carton.';
     return;
   }
-  carton.includesCradle = Boolean(design.cradle && form.has('includesCradle'));
-  carton.forCradle = Boolean(design.cradle);
   state.designs[key] = {...state.designs[key],carton};
   $('studio-box-status').textContent = 'Carton saved for this product and quantity.';
   applyState();
@@ -883,7 +832,6 @@ $('batch-review').addEventListener('click',async () => {
       verified:Boolean(best.verification?.origin && best.verification?.documents)},
     business: {orders: (scopeExample ? reportDefaults : state.report).monthly,
       monthlyGain:reportNumbers.gain, monthlyAfter:reportNumbers.monthlyAfter, breakEven:reportNumbers.breakEven},
-    cradleCostsPending: !$('analysis-cradle-note').hidden,
     invalidRows: scopeExample ? 0 : parsed.issues.length,
   };
   const status = $('batch-review-status');

@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
-import {drawCradle} from './cradle-view.js';
 
 const colors = {cardboard: 0xc89053, lid: 0xdeab6e, honeycomb: 0xd79e49, divider: 0xe7c083, filling: 0xa3cebe};
 const set = (color, extra) => new THREE.MeshStandardMaterial({color, roughness: .8, ...extra});
@@ -82,9 +81,7 @@ function assembly(config, which, texture, asset) {
   const sleeveMaterial = set(colors.honeycomb, {transparent: true, opacity: .34, depthWrite: false, side: THREE.DoubleSide});
   const honeycomb = set(0xc99148, {map: texture, transparent: true, opacity: .54, depthWrite: false, side: THREE.DoubleSide});
   const fitted = which === 'after';
-  const cradle = fitted && design.cradle;
-  const cradleMaterials = cradle ? {frame:set(0x333c46),collar:set(0xefd1a2),strap:set(0xed9b32)} : {};
-  const owned = [material, flapMaterial, divider, sleeveMaterial, honeycomb, filling, ...Object.values(cradleMaterials)];
+  const owned = [material, flapMaterial, divider, sleeveMaterial, honeycomb, filling];
   const t = Math.min(.45, Math.min(w,d,h) * .07);
   const piece = (width, height, depth, x, y, z, shade = material) =>
     base.add(mesh(new THREE.BoxGeometry(width, height, depth), shade, x, y, z));
@@ -130,12 +127,11 @@ function assembly(config, which, texture, asset) {
   }
   items.forEach(({x, y, z, endOfRow}, index) => {
     const lift = exploded ? h * .57 : 0;
-    if (cradle) drawCradle(base,{item:product,cradle,x,z},y - cradle.clearance + lift * .46,cradleMaterials);
     if (!removed.has(index)) {
       const unit = model();
       unit.position.set(x, y + lift, z);
       base.add(unit);
-      if (fitted && !cradle) {
+      if (fitted) {
         const width = product.width + design.sleeve * 2;
         const depth = product.depth + design.sleeve * 2;
         const bandHeight = product.height * .47;

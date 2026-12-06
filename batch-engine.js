@@ -1,4 +1,3 @@
-import {cradleEnvelope} from './suspension-cradle.js';
 import {protectionLevels} from './products.js';
 
 export const countries = ['Malaysia', 'Singapore', 'Thailand', 'Indonesia', 'Vietnam', 'Philippines'];
@@ -93,10 +92,8 @@ export function packingOptions(product, qty, arrangement = 'compact') {
   const padding = (product.modelReviewed
     ? protectionLevels[{sturdy:'standard',glass:'fragile',delicate:'delicate'}[product.fragility]].padding
     : product.fragility === 'delicate' ? 2 : 1) + (product.modelReviewed && product.weight >= 2 ? 1 : 0);
-  const envelope = cradleEnvelope({...product, grams:product.weight * 1000, fromPhoto:true},padding);
-  const cradle = envelope.cradle;
-  const sleeve = cradle ? 0 : product.fragility === 'sturdy' ? .3 : .5;
-  const slot = {width: envelope.width + 2 * sleeve, depth: envelope.depth + 2 * sleeve, height: envelope.height};
+  const sleeve = product.fragility === 'sturdy' ? .3 : .5;
+  const slot = {width: product.width + 2 * sleeve, depth: product.depth + 2 * sleeve, height: product.height};
   const extent = rows => ({
     width: Math.max(...rows) * (slot.width + padding) + padding + 1,
     depth: padding + rows.length * (slot.depth + padding) + 1,
@@ -130,16 +127,15 @@ export function packingOptions(product, qty, arrangement = 'compact') {
   // The reference carton grows for items too large for the scope's four-bottle example.
   const before = {width: Math.max(40, after.width), depth: Math.max(35, after.depth),
     height: Math.max(30, after.height), materials: 6, tare: .6};
-  return {before, after, needed, rows, padding, sleeve, slot, cradle, needsCradleQuote:Boolean(cradle)};
+  return {before, after, needed, rows, padding, sleeve, slot};
 }
 
 export function designFor(product, qty, saved) {
   const design = packingOptions(product, qty, saved?.arrangement);
   const carton = saved?.carton;
-  if (carton && (carton.forCradle ?? Boolean(carton.includesCradle || design.cradle)) === Boolean(design.cradle) &&
+  if (carton && !(carton.forCradle || carton.includesCradle) &&
       ['width', 'depth', 'height'].every(side => carton[side] >= design.needed[side])) {
     design.after = {...design.after, ...carton};
-    design.needsCradleQuote = Boolean(design.cradle && !carton.includesCradle);
     for (const side of ['width', 'depth', 'height']) {
       design.before[side] = Math.max(design.before[side], design.needed[side]);
     }

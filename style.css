@@ -41,7 +41,3 @@
 .replace-photo{font-size:.72rem;color:#244498;background:#edf3ff;border-radius:6px;padding:5px 7px}
 .photo-workflow :is(#photo-file-error,#batch-photo-file-error){color:#9a3126}
 :is(#photo-file-error,#batch-photo-file-error):empty{display:none}
-.cradle-choice{flex:1 0 100%;padding:9px 10px;border:1px solid #cbd9ec;border-radius:8px;background:#fffaf1}
-.photo-workflow .cradle-choice label{display:flex;align-items:start;gap:7px;color:#283955}
-.photo-workflow .cradle-choice label input{margin:2px 0 0;accent-color:#2d59ca}
-#cradle-summary{padding:8px;border-radius:7px;background:#fff5e6}
