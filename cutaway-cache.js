@@ -5,6 +5,14 @@ const database = new Promise((resolve, reject) => {
   request.onerror = () => reject(request.error);
   request.onblocked = () => reject(new Error('Browser storage is busy.'));
 });
+
+export function readBulkState() {
+  return transact('readonly', store => store.get('bulk-packaging'));
+}
+
+export function saveBulkState(state) {
+  return transact('readwrite', store => store.put(state,'bulk-packaging'));
+}
 // A browser may deny storage before the page asks for a saved model.
 database.catch(() => {});
 

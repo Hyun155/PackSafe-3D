@@ -2,12 +2,12 @@ import {countries, sampleProduct, sampleOrders, rowsForOrders, defaultProfiles, 
   parseOrders, analyse, totals, business, designFor, designKey, costOrder} from './batch-engine.js';
 import {createPackingStudio, prepareModel} from './batch-studio.js';
 import {readCutaway, readBatchModel, saveBatchModel} from './cutaway-cache.js';
-import {selectStudioMode} from './studio-navigation.js';
 import {setupBatchModelDialog} from './batch-model-setup.js';
-import {cloneControls} from './scoped-controls.js';
-import {setupDropLab} from './drop-lab.js';
+import {fitsCradle} from './suspension-cradle.js';
+import {fillQuantityOptions} from './studio-quantity.js';
 
 const $ = id => document.getElementById(id);
+fillQuantityOptions($('studio-qty'));
 const field = (id, name) => $(id).elements.namedItem(name);
 const workbook = window.XLSX;
 const storageKey = 'packsafe-batch-v1';
@@ -48,12 +48,10 @@ let reviewRequest;
 let importRequest = 0;
 let studio;
 const models = new Map();
-const dropSource = $('drop-lab').cloneNode(true);
-let dropPanel, setBatchDropProduct;
 const oauthTargetKey = 'packsafe-batch-model-return';
 const batchModelDialog = $('studio-model-dialog');
 const openModelDialog = setupBatchModelDialog({
-  dialog:batchModelDialog,mount:$('studio-model-host'),source:$('photo-setup').cloneNode(true),
+  dialog:batchModelDialog,mount:$('studio-model-host'),source:$('studio-model-template').content.firstElementChild,
   async readConfirmed(name) {
     return models.get(name)?.file ?? await readBatchModel(name).catch(() => null) ?? await findModelFile(name);
   },
@@ -146,7 +144,6 @@ function openGroup(key) {
   resetPreview();
   history.pushState({},'',templateUrl(key));
   renderStudio();
-  selectStudioMode('batch');
   $('studio').scrollIntoView();
 }
 
@@ -229,21 +226,6 @@ function showScene(reset = false) {
   studio.show({...studioData, view:$('studio-view').value, open, exploded, removed},model,reset);
 }
 
-function updateReference() {
-  const image = $('studio-reference');
-  if (!studioData) {
-    image.hidden = true;
-    image.removeAttribute('src');
-    $('studio-reference-status').textContent = 'Select a packing template to see its reference image.';
-    return;
-  }
-  if (!studio || $('studio-batch').hidden) return;
-  const config = {...studioData, view:$('studio-view').value, open, exploded, removed};
-  image.src = studio.reference(config,models.get(studioData.product.name)?.asset);
-  image.hidden = false;
-  $('studio-reference-status').textContent = 'Complete optimized arrangement · ' + studioData.qty + ' items · ' + dimensions(studioData.design.after);
-}
-
 function describeModel(message) {
   const text = $('studio-asset-status');
   const model = models.get(studioData?.product.name);
@@ -253,13 +235,12 @@ function describeModel(message) {
 }
 
 function renderStudioPreview() {
-  if (!studioData || $('studio-batch').hidden) return;
+  if (!studioData) return;
   studio ??= createPackingStudio($('studio-canvas'));
   const {name} = studioData.product;
   if (!models.has(name)) void loadStoredModel(name);
   showScene(true);
   updateModelControls();
-  updateReference();
   describeModel();
 }
 
@@ -322,7 +303,6 @@ async function loadStoredModel(name) {
     if (studioData?.product.name === name && models.get(name) === record) {
       updateModelControls();
       showScene();
-      updateReference();
       describeModel();
     }
   } catch {
@@ -340,18 +320,28 @@ function updateModelControls() {
   $('studio-items').hidden = !carton;
 }
 
+function productFitsCradle(product) {
+  return fitsCradle({...product,grams:product.weight * 1000});
+}
+
+function updateCradleCartonEstimates(product, clearQuote) {
+  for (let qty = 1; qty <= 12; qty++) {
+    const carton = state.designs[designKey(product,qty)]?.carton;
+    if (!carton) continue;
+    carton.forCradle ??= Boolean(carton.includesCradle || (product.useCradle && productFitsCradle(product)));
+    if (clearQuote) delete carton.includesCradle;
+  }
+}
+
 function applyBatchProduct(details,file,asset,draftId) {
   const catalogued = state.catalogue.find(item => item.name === details.name);
   if (!catalogued) return false;
-  const {name,width,depth,height,grams,protection,useCradle} = details;
+  const {name,width,depth,height,grams,protection} = details;
   const updated = {...catalogued,width,depth,height,fragility:{standard:'sturdy',fragile:'glass',delicate:'delicate'}[protection],
-    weight:grams ? grams / 1000 : catalogued.weight, useCradle, modelReviewed:true};
+    weight:grams ? grams / 1000 : catalogued.weight, modelReviewed:true};
   const selected = studioSelection();
-  if (['useCradle','width','depth','height','fragility','weight'].some(key => catalogued[key] !== updated[key])) {
-    for (let qty = 1; qty <= 12; qty++) {
-      const carton = state.designs[designKey(catalogued,qty)]?.carton;
-      if (carton) delete carton.includesCradle;
-    }
+  if (['width','depth','height','fragility','weight','modelReviewed'].some(key => catalogued[key] !== updated[key])) {
+    updateCradleCartonEstimates(catalogued,true);
   }
   state.catalogue = state.catalogue.map(item => item === catalogued ? updated : item);
   const record = {asset,file};
@@ -400,23 +390,30 @@ function renderStudio() {
     $('studio-template').value = 'case';
   }
   const group = studioSelection();
-  for (const id of ['studio-template','studio-view','studio-destination','studio-qty','studio-arrange','studio-reset','studio-flaps','studio-layers','studio-image','studio-model-setup','studio-drop']) {
+  $('studio-cradle-choice').hidden = !group || scopeExample;
+  const canUseCradle = group && productFitsCradle(group.product);
+  $('studio-use-cradle').disabled = scopeExample || !canUseCradle;
+  $('studio-use-cradle').checked = Boolean(canUseCradle && group.product.useCradle);
+  $('studio-cradle-note').textContent = canUseCradle
+    ? 'Applies to all templates for this product. Check that two sturdy bands fit around the body, clear of handles, lids and delicate parts.'
+    : 'Requires an item weighing 100–2,000 g and measuring at least 3 × 3 × 5 cm (width × depth × height).';
+  for (const id of ['studio-template','studio-view','studio-destination','studio-qty','studio-arrange','studio-reset','studio-flaps','studio-layers','studio-image','studio-model-setup']) {
     $(id).disabled = !group || (scopeExample && ['studio-qty','studio-arrange','studio-reset','studio-destination'].includes(id));
   }
   $('studio-model-setup').disabled ||= scopeExample;
   if (studioData?.product.name !== group?.product.name) {
     $('studio-product-status').textContent = '';
-    if (dropPanel) dropPanel.open = false;
   }
   for (const element of $('studio-box-form').elements) element.disabled = !group || scopeExample;
   $('studio-link').href = templateUrl(studioFocus);
   $('studio-link').hidden = !group || scopeExample;
   studioData = null;
   if (!group) {
+    $('studio-qty').selectedIndex = -1;
+    $('studio-qty-hint').textContent = '';
     $('studio-items').replaceChildren();
     $('studio-asset-status').textContent = 'Upload valid orders to open a packing template.';
     studio?.show(null);
-    updateReference();
     renderBatchProduct();
     renderAnalysis();
     return;
@@ -431,6 +428,9 @@ function renderStudio() {
   cradleField.disabled = !design.cradle || scopeExample;
   $('studio-arrange').value = saved?.arrangement ?? 'compact';
   $('studio-qty').value = qty;
+  $('studio-qty-hint').textContent = scopeExample ? '' : qty === group.qty
+    ? 'Template quantity. Choose a different count to preview the carton.'
+    : 'Previewing ' + qty + (qty === 1 ? ' item.' : ' items.') + ' Imported orders use ' + group.qty + ' per carton.';
   const available = scopeExample ? ['Singapore'] : Object.keys(profiles());
   const preferred = group.orders[0].destination;
   const select = $('studio-destination');
@@ -743,32 +743,37 @@ window.addEventListener('popstate',() => {
   scopeExample = false;
   resetPreview();
   renderBatch();
-  if (next && location.hash === '#studio') selectStudioMode('batch');
 });
 $('analysis-example').addEventListener('click',() => {
   scopeExample = !scopeExample;
   resetPreview();
   renderStudio();
-  if (scopeExample) selectStudioMode('batch');
 });
-$('studio-destination').addEventListener('change',renderAnalysis);
+$('studio-destination').addEventListener('change',() => {
+  renderAnalysis();
+});
 $('studio-view').addEventListener('change',() => {
   updateModelControls();
   showScene(true);
   renderBatchProduct();
 });
-$('studio').addEventListener('studiomodechange', event => {
-  if (event.detail === 'batch') renderStudioPreview();
+$('studio-use-cradle').addEventListener('change',event => {
+  const product = studioSelection()?.product;
+  if (!product || scopeExample || !productFitsCradle(product)) return;
+  const useCradle = event.currentTarget.checked;
+  updateCradleCartonEstimates(product,false);
+  state.catalogue = state.catalogue.map(item => item === product ? {...item,useCradle} : item);
+  $('studio-view').value = 'after';
+  applyState();
+  $('studio-product-status').textContent = (useCradle ? 'Suspension cradle enabled' : 'Padded packing restored') +
+    ' for all ' + product.name + ' templates.';
 });
 $('studio-qty').addEventListener('change',event => {
-  if (!event.currentTarget.checkValidity()) {
-    event.currentTarget.value = studioData.qty;
-    return;
-  }
-  previewQty = event.currentTarget.valueAsNumber;
+  if (!studioData) return;
+  previewQty = Number(event.currentTarget.value);
+  if ($('studio-view').value === 'asset') $('studio-view').value = 'after';
   removed.clear();
   renderStudio();
-  $('studio-box-status').textContent = previewQty === studioSelection().qty ? '' : 'Quantity preview. Imported order quantities stay as uploaded.';
 });
 $('studio-arrange').addEventListener('change',event => {
   state.designs[studioData.key] = {arrangement:event.currentTarget.value};
@@ -786,6 +791,7 @@ $('studio-box-form').addEventListener('submit',event => {
     return;
   }
   carton.includesCradle = Boolean(design.cradle && form.has('includesCradle'));
+  carton.forCradle = Boolean(design.cradle);
   state.designs[key] = {...state.designs[key],carton};
   $('studio-box-status').textContent = 'Carton saved for this product and quantity.';
   applyState();
@@ -802,11 +808,14 @@ $('studio-flaps').addEventListener('click',() => {
 });
 $('studio-layers').addEventListener('click',() => {exploded = !exploded; showScene();});
 $('studio-image').addEventListener('click',() => {
-  if (!studioData) return;
-  const url = $('studio-reference').src;
+  if (!studioData || !studio) return;
+  const url = studio.packingImage(studioData,models.get(studioData.product.name)?.asset);
   const ext = url.startsWith('data:image/png') ? 'png' : 'svg';
   const link = node('a',null,{href:url,download:'PackSafe-' + normalize(studioData.product.name) + '-' + studioData.qty + '.' + ext});
+  link.hidden = true;
+  document.body.append(link);
   link.click();
+  link.remove();
 });
 $('studio-model-setup').addEventListener('click',() => {
   if (!scopeExample && studioData) {
@@ -815,24 +824,6 @@ $('studio-model-setup').addEventListener('click',() => {
   }
 });
 
-$('studio-drop').addEventListener('click',() => {
-  if (!studioData) return;
-  if (!dropPanel) {
-    dropPanel = cloneControls(dropSource,$('studio-drop-host'),'batch-');
-    setBatchDropProduct = setupDropLab(dropPanel,'batch-');
-  }
-  const {product,design} = studioData;
-  const record = models.get(product.name);
-  if (record?.asset && record.artProduct !== product) {
-    try {record.art = studio?.productArt(record.asset,product);}
-    catch {record.art = null;}
-    record.artProduct = product;
-  }
-  dropPanel.open = true;
-  setBatchDropProduct({...product, grams:Math.round(product.weight * 1000),
-    art:record?.art, padThickness:design.padding, cradle:design.cradle});
-  dropPanel.scrollIntoView({block:'start'});
-});
 
 function submitMarket(values) {
   scopeExample = false;
@@ -939,8 +930,33 @@ if (location.hash === '#studio-batch') {
   } catch {}
 }
 
-function restoreComparisonLink() {
+function restoreWorkbenchLink() {
   if (['#markets','#reports'].includes(location.hash)) location.replace('#analysis');
+  if (['#drop-lab','#batch-drop-lab'].includes(location.hash)) location.replace('#bulk-drop-host');
+  if (['#studio','#studio-photo','#photo-title','#product-analysis'].includes(location.hash)) location.replace('#bulk');
 }
-window.addEventListener('hashchange',restoreComparisonLink);
-restoreComparisonLink();
+window.addEventListener('hashchange',restoreWorkbenchLink);
+restoreWorkbenchLink();
+
+
+const workbenchMenu = $('workbench-menu');
+const workbenchViews = [$('bulk'), $('carton-summary'), $('planning-limits'), $('analysis')];
+function showWorkbenchView() {
+  const active = workbenchViews.find(section => '#' + section.id === location.hash) ?? workbenchViews[0];
+  for (const section of workbenchViews) section.hidden = section !== active;
+  for (const link of document.querySelectorAll('.site-header nav a')) {
+    if (link.hash === '#' + active.id) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  workbenchMenu.open = false;
+}
+workbenchMenu.addEventListener('click',event => {
+  if (event.target.closest('a')) workbenchMenu.open = false;
+});
+workbenchMenu.addEventListener('keydown',event => {
+  if (event.key !== 'Escape' || !workbenchMenu.open) return;
+  workbenchMenu.open = false;
+  workbenchMenu.querySelector('summary').focus();
+});
+window.addEventListener('hashchange',showWorkbenchView);
+showWorkbenchView();

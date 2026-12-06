@@ -18,7 +18,7 @@ createServer(async (req, res) => {
     if (await handleHi3D(req, res, url)) return;
     const pathname = decodeURIComponent(url.pathname);
     const file = resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
-    const type = types[extname(file)] ?? (pathname === '/assets/life-sos-cili.glb' ? 'model/gltf-binary' : null);
+    const type = types[extname(file)] ?? (pathname === '/assets/life-sos-cili.glb' || /^\/assets\/bulk-cartons\/hi3d-packsafe-item-[b-e](?:-closed|-cutaway)?_1\.glb$/.test(pathname) ? 'model/gltf-binary' : null);
     if (!file.startsWith(root + sep) || !type) throw new Error('Unavailable');
     const body = await readFile(file);
     const headers = {'Content-Type': type.startsWith('model/') ? type : type + '; charset=utf-8'};

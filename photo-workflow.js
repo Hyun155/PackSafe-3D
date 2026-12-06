@@ -62,6 +62,7 @@ async function request(path, options) {
 
 export function setupPhotoWorkflow({loadModel, forgetModel, analyzeProduct, clearPhotoPlan, restorePlan,
   root = document, prefix = '', context, afterAnalyze = () => document.querySelector('#studio').scrollIntoView({block:'start'}),
+  calibrateModel,
   cache = {read:readCutaway, save:replaceCutaway, clear:clearCutaway}}) {
   const $ = selector => root.querySelector('#' + prefix + selector.slice(1));
   const productPhoto = $('#product-photo');
@@ -99,7 +100,7 @@ export function setupPhotoWorkflow({loadModel, forgetModel, analyzeProduct, clea
   let generatingUntil;
   let durationSample = false;
   let stage;
-  const taskStorage = () => taskKey + (provider === 'oauth' ? '-oauth' : '') + (context ? '-batch-' + encodeURIComponent(context.name) : '');
+  const taskStorage = () => taskKey + (provider === 'oauth' ? '-oauth' : '') + (context ? '-' + (context.taskKey ?? 'batch-'+encodeURIComponent(context.name)) : '');
   const taskEndpoint = () => (provider === 'oauth' ? '/oauth' : '') + '/tasks';
   const invalidate = () => {
     clearPhotoPlan();
@@ -116,7 +117,6 @@ export function setupPhotoWorkflow({loadModel, forgetModel, analyzeProduct, clea
     select.value = context.protection;
     height.value = context.height;
     $('#photo-weight').value = context.grams;
-    $('#photo-cradle').checked = context.useCradle;
   }
   fillContext();
 
@@ -326,7 +326,7 @@ export function setupPhotoWorkflow({loadModel, forgetModel, analyzeProduct, clea
           ? 'Product name filled. Choose the fragility level yourself.'
           : 'Product name and fragility filled. Review them before generating a plan.';
       });
-      reviewResult.replaceChildren(title, ...notes, apply);
+      reviewResult.replaceChildren(title, ...notes, ...(!calibrateModel ? [apply] : []));
       reviewResult.hidden = false;
     } catch (error) {
       if (!controller.signal.aborted) reviewStatus.textContent = error.message;
@@ -374,7 +374,6 @@ export function setupPhotoWorkflow({loadModel, forgetModel, analyzeProduct, clea
         source.value = entry.plan.source === 'meters' ? 'meters' : 'height';
         height.value = entry.plan.height ?? '';
         $('#photo-weight').value = entry.plan.weight ?? '';
-        $('#photo-cradle').checked = entry.plan.useCradle === true;
         updateScaleSource();
         if (restorePlan(entry.plan.products)) {
           saveStatus.textContent = 'Restored the saved Hi3D cutaway.';
@@ -503,20 +502,29 @@ export function setupPhotoWorkflow({loadModel, forgetModel, analyzeProduct, clea
   resume.addEventListener('click', () => withJob(waitForModel));
   restore.addEventListener('click', () => withJob(() => downloadModel(lastModelId)));
 
+  function proposedDimensions() {
+    if (!bounds) return null;
+    return calibrateModel ? calibrateModel(bounds) : calibratedDimensions(bounds, height.valueAsNumber, source.value);
+  }
+
   function previewDimensions() {
     const preview = $('#dimension-preview');
-    const result = bounds && calibratedDimensions(bounds, height.valueAsNumber, source.value);
+    const result = proposedDimensions();
     $('#analyze-photo-model').disabled = !result?.dimensions;
     if (!bounds) preview.textContent = 'Generate or import a 3D model to preview its dimensions.';
     else if (source.value === 'height' && !height.value) preview.textContent = 'Enter the product height to calculate its width and depth.';
     else if (result.error) preview.textContent = result.error;
     else {
       const {width, depth, height: productHeight} = result.dimensions;
-      preview.textContent = 'Estimated product size: ' + width + ' × ' + depth + ' × ' + productHeight + ' cm (width × depth × height).';
+      const show = value => Number(value.toFixed(2));
+      preview.textContent = calibrateModel
+        ? 'Packing size: ' + [width,depth,productHeight].map(show).join(' × ') + ' cm (length × width × height) · ' + result.method + '.'
+        : 'Estimated product size: ' + width + ' × ' + depth + ' × ' + productHeight + ' cm (width × depth × height).';
     }
   }
 
   function updateScaleSource() {
+    if (calibrateModel) {previewDimensions(); return;}
     const calibrated = source.value === 'meters';
     $('#known-height').hidden = calibrated;
     height.disabled = calibrated;
@@ -539,7 +547,8 @@ export function setupPhotoWorkflow({loadModel, forgetModel, analyzeProduct, clea
       result.textContent = 'Import the returned Hi3D model first.';
       return false;
     }
-    const {dimensions, error} = calibratedDimensions(bounds, height.valueAsNumber, source.value);
+    const calibrated = proposedDimensions();
+    const {dimensions, error} = calibrated;
     if (error) {
       result.textContent = error;
       return false;
@@ -554,12 +563,7 @@ export function setupPhotoWorkflow({loadModel, forgetModel, analyzeProduct, clea
       return false;
     }
     const product = {...dimensions, name, protection: select.value, grams: $('#photo-weight').valueAsNumber || '',
-      useCradle: $('#photo-cradle').checked};
-    if (context && product.useCradle && (!(product.grams >= 100 && product.grams <= 2000) ||
-      product.width < 3 || product.depth < 3 || product.height < 5)) {
-      result.textContent = 'A cradle needs a measured weight of 100–2,000 g and dimensions of at least 3 × 3 × 5 cm.';
-      return false;
-    }
+      ...(calibrateModel ? {calibration:calibrated} : {})};
     if (analyzeProduct(product,modelFile,savedModelId) === false) {
       result.textContent = 'This product is no longer in the catalogue. Close setup and select it again.';
       return false;
@@ -574,13 +578,16 @@ export function setupPhotoWorkflow({loadModel, forgetModel, analyzeProduct, clea
   });
 
   return {
+    async loadPhoto(file) {
+      await savedCutaway;
+      choosePhoto(file);
+    },
     prepareCutaway,
     rememberPlan(products) {
       if (!savedModelId) return;
       const plan = products ? {
         products, name: $('#photo-name').value, protection: select.value,
         source: source.value, height: height.value, weight: $('#photo-weight').value,
-        useCradle: $('#photo-cradle').checked,
       } : null;
       const modelId = savedModelId;
       void updateCutawayPlan(modelId, plan).then(() => {

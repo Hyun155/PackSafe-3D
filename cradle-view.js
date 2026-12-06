@@ -25,6 +25,10 @@ export function drawCradle(group, {item, cradle, x, z}, base, {frame, collar, st
 
   const radiusX = Math.max(.6, item.width * .52);
   const radiusZ = Math.max(.6, item.depth * .52);
+  const bands = [];
+  const straps = [];
+  const direction = new THREE.Vector3();
+  const upright = new THREE.Vector3(0,1,0);
   for (const [index, fraction] of [.25, .75].entries()) {
     const y = base + clearance + item.height * fraction;
     // Split collars leave gaps for protrusions. Their contact fit is a visual estimate.
@@ -34,18 +38,29 @@ export function drawCradle(group, {item, cradle, x, z}, base, {frame, collar, st
       band.scale.set(radiusX, radiusZ, Math.max(2, item.height * .35));
       band.position.set(x, y, z);
       group.add(band);
+      bands.push({band,y});
     }
     for (const signX of [-1, 1]) {
       for (const signZ of [-1, 1]) {
         const start = new THREE.Vector3(x + signX * radiusX * .7, y, z + signZ * radiusZ * .7);
         const end = new THREE.Vector3(x + signX * halfW, ends[index], z + signZ * halfD);
-        const direction = end.clone().sub(start);
-        const strap = new THREE.Mesh(new THREE.BoxGeometry(.42, direction.length(), .16), strapMaterial);
-        strap.position.copy(start).lerp(end, .5);
-        strap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(.42, 1, .16), strapMaterial);
         group.add(strap);
+        straps.push({strap,start,end,y});
       }
     }
   }
+  function moveItem(offset) {
+    for (const {band,y} of bands) band.position.y = y + offset;
+    for (const {strap,start,end,y} of straps) {
+      start.y = y + offset;
+      direction.subVectors(end,start);
+      strap.scale.y = direction.length();
+      strap.position.copy(start).lerp(end,.5);
+      strap.quaternion.setFromUnitVectors(upright,direction.normalize());
+    }
+  }
+  moveItem(0);
+  return moveItem;
 }
 

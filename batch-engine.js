@@ -136,7 +136,8 @@ export function packingOptions(product, qty, arrangement = 'compact') {
 export function designFor(product, qty, saved) {
   const design = packingOptions(product, qty, saved?.arrangement);
   const carton = saved?.carton;
-  if (carton && ['width', 'depth', 'height'].every(side => carton[side] >= design.needed[side])) {
+  if (carton && (carton.forCradle ?? Boolean(carton.includesCradle || design.cradle)) === Boolean(design.cradle) &&
+      ['width', 'depth', 'height'].every(side => carton[side] >= design.needed[side])) {
     design.after = {...design.after, ...carton};
     design.needsCradleQuote = Boolean(design.cradle && !carton.includesCradle);
     for (const side of ['width', 'depth', 'height']) {

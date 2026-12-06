@@ -26,7 +26,7 @@ export function setupBatchModelDialog({dialog,mount,source,readConfirmed,applyPr
         setupPhotoWorkflow({
           root,prefix,
           context: {...product, protection:{sturdy:'standard',glass:'fragile',delicate:'delicate'}[product.fragility],
-            grams:Math.round(product.weight * 1000),useCradle:Boolean(product.useCradle)},
+            grams:Math.round(product.weight * 1000)},
           cache: {...draft, async read() {
             const saved = await draft.read().catch(() => null);
             if (saved?.file instanceof File) return saved;

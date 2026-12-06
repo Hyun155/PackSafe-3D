@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {drawCradle} from './cradle-view.js';
-import {makeProductArt} from './product-art.js';
 
 const colors = {cardboard: 0xc89053, lid: 0xdeab6e, honeycomb: 0xd79e49, divider: 0xe7c083, filling: 0xa3cebe};
 const set = (color, extra) => new THREE.MeshStandardMaterial({color, roughness: .8, ...extra});
@@ -207,18 +206,23 @@ function makeView(host) {
   const resize = new ResizeObserver(sizeToHost);
   resize.observe(host);
   sizeToHost();
+  function frameCarton(targetCamera, base, sharedSpan) {
+    const bounds = new THREE.Box3().setFromObject(base);
+    const center = bounds.getCenter(new THREE.Vector3());
+    const span = sharedSpan ?? bounds.getSize(new THREE.Vector3()).length();
+    targetCamera.position.copy(center).addScaledVector(new THREE.Vector3(.72,.71,.95).normalize(), span * 1.42 / Math.min(targetCamera.aspect,1));
+    targetCamera.lookAt(center);
+    return {center,span};
+  }
   return {
-    render(next, reset) {
+    render(next, reset, sharedSpan) {
       model?.dispose();
       model = next;
       if (next) {
         scene.add(next.base);
         if (reset) {
-          const bounds = new THREE.Box3().setFromObject(next.base);
-          const center = bounds.getCenter(new THREE.Vector3());
-          const span = bounds.getSize(new THREE.Vector3()).length();
+          const {center,span} = frameCarton(camera,next.base,sharedSpan);
           controls.target.copy(center);
-          camera.position.copy(center).addScaledVector(new THREE.Vector3(.72,.71,.95).normalize(), span * 1.42 / Math.min(camera.aspect,1));
           controls.minDistance = span * .46;
           controls.maxDistance = span * 4;
           controls.update();
@@ -226,13 +230,19 @@ function makeView(host) {
       }
       draw();
     },
-    image() {draw(); return canvas.toDataURL('image/png');},
-    productArt(asset, product) {
-      const item = asset.clone(true);
-      item.scale.set(product.width,product.height,product.depth);
-      const group = new THREE.Group();
-      group.add(item);
-      return makeProductArt(renderer,group,Math.max(product.width,product.height,product.depth));
+    image(packedCarton) {
+      const imageCamera = camera.clone();
+      frameCarton(imageCamera,packedCarton.base);
+      if (model) scene.remove(model.base);
+      scene.add(packedCarton.base);
+      try {
+        renderer.render(scene,imageCamera);
+        return canvas.toDataURL('image/png');
+      } finally {
+        packedCarton.dispose();
+        if (model) scene.add(model.base);
+        draw();
+      }
     },
     dispose() {
       resize.disconnect();
@@ -243,6 +253,15 @@ function makeView(host) {
       canvas.remove();
     },
   };
+}
+
+export function createCartonModelView(host) {
+  try {
+    const view = makeView(host);
+    return {show(scene,sharedSpan) {view.render(scene ? {base:scene,dispose(){scene.removeFromParent();}} : null,true,sharedSpan);}};
+  } catch {
+    return null;
+  }
 }
 
 function diagram(config, which) {
@@ -315,16 +334,10 @@ export function createPackingStudio(host) {
       if (view) view.render(config ? assembly(config, config.view, texture, asset ?? shape(config)) : null, reset);
       else host.replaceChildren(...(config ? [diagram(config,config.view === 'asset' ? 'after' : config.view)] : []));
     },
-    productArt(asset, product) {
-      return asset && view?.productArt(asset,product);
-    },
-    reference(config, asset) {
+    packingImage(config, asset) {
       const final = {...config, open:true, exploded:false, removed:new Set()};
       if (!view) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(diagram(final,'after')));
-      view.render(assembly(final,'after',texture,asset ?? shape(config)),true);
-      const data = view.image();
-      view.render(assembly(config,config.view,texture,asset ?? shape(config)),true);
-      return data;
+      return view.image(assembly(final,'after',texture,asset ?? shape(config)));
     },
   };
 }

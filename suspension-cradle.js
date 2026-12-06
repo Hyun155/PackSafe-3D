@@ -1,8 +1,11 @@
 const rail = 1;
 
+export function fitsCradle({width,depth,height,grams}) {
+  return grams >= 100 && grams <= 2000 && width >= 3 && depth >= 3 && height >= 5;
+}
+
 export function cradleEnvelope(item, padding) {
-  if (!item.fromPhoto || !item.useCradle || item.grams < 100 || item.grams > 2000 ||
-      item.width < 3 || item.depth < 3 || item.height < 5) return item;
+  if (!item.fromPhoto || !item.useCradle || !fitsCradle(item)) return item;
   const travel = Math.max(2, padding);
   const clearance = travel + rail;
   return {
